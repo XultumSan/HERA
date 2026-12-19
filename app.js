@@ -1,5 +1,5 @@
-import { calcularHera, esfuerzoAutomatico, CRITERIOS, PERFILES, VERSION_ALGORITMO } from './hera.js';
-import { APPS_SCRIPT_URL } from './config.js';
+import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.2';
+import { APPS_SCRIPT_URL } from './config.js?v=1.1.2';
 
 const $ = id => document.getElementById(id);
 const form = $('hera-form');
@@ -8,6 +8,7 @@ const rstatus = $('result-status');
 let ultimo = null;
 let backend = null;
 let bridgeReady = false;
+let backendVerified = false;
 const PENDIENTES = new Map();
 const CANAL = 'HERA_BRIDGE_V1';
 
@@ -26,11 +27,6 @@ Object.entries(CRITERIOS).forEach(([id, c]) => {
   item.append(label, select);
   $(id.startsWith('b') ? 'tecnicos' : 'riesgos').append(item);
 });
-// El perfil destinatario no es obligatorio: siempre se calculan los tres.
-Object.keys(PERFILES).forEach(perfil => {
-  $('perfil-destinatario').add(new Option(perfil, perfil));
-});
-
 const ESCALA_PERCEPCION = ['Muy baja', 'Baja', 'Moderada', 'Alta', 'Muy alta'];
 Object.keys(PERFILES).forEach((perfil, i) => {
   const contenedor = document.createElement('div');
@@ -103,11 +99,13 @@ function iniciarPuente() {
       if (!info || info.schema !== 11 || info.versionAlgoritmo !== VERSION_ALGORITMO) {
         throw new Error('Backend antiguo');
       }
+      backendVerified = true;
       $('email-zone').hidden = false;
       $('modo').textContent = 'Conectado a Google Sheets · HERA v1.1 Beta: registro, feedback y correo disponibles.';
     }).catch(() => {
       backend = null;
       bridgeReady = false;
+      backendVerified = false;
       $('email-zone').hidden = true;
       $('guardar-feedback').disabled = true;
       $('modo').textContent = 'Modo autónomo · HERA v1.1 Beta. Pendiente actualizar Google Apps Script para registrar y enviar datos.';
@@ -136,7 +134,7 @@ form.addEventListener('submit', async e => {
     // Validación local antes del registro, incluso con servicio disponible.
     const local = calcularHera(datos);
     let r = local, guardado = false;
-    if (bridgeReady) {
+    if (backendVerified) {
       try {
         r = await llamarBackend('procesar', datos);
         guardado = true;
@@ -153,7 +151,7 @@ form.addEventListener('submit', async e => {
       : 'El contraste se guardará cuando esté disponible el registro en Google Sheets.';
     mensaje('', '', $('feedback-status'));
     if (guardado) mensaje('Evaluación registrada correctamente.');
-    else if (!bridgeReady) mensaje('Evaluación calculada en modo autónomo; no se ha enviado ni guardado en Google Sheets.', 'warn');
+    else if (!backendVerified) mensaje('Evaluación calculada en modo autónomo; no se ha enviado ni guardado en Google Sheets.', 'warn');
     $('resultado').hidden = false;
     $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (guardado && datos.email && $('enviar-correo').checked) {
@@ -178,7 +176,6 @@ function mostrarResultado(r) {
   escribir('r-ie', r.ie);
   escribir('r-it', r.it);
   escribir('r-ir', r.ir);
-  escribir('r-perfil', r.perfilDestinatario || 'Sin perfil prioritario');
   escribir('r-riesgo', r.riesgo);
   escribir('r-avisos', r.avisos?.length ? r.avisos.join(' · ') : 'Sin avisos activados');
   escribir('r-legal', r.textos?.avisoLegal || 'Evaluación orientativa según el Método HERA.');
@@ -190,18 +187,13 @@ function mostrarResultado(r) {
   contenedor.replaceChildren();
   r.resultadosPerfiles.forEach(p => {
     const fila = document.createElement('div');
-    fila.className = 'profile-result' + (p.destacado ? ' selected' : '');
+    fila.className = 'profile-result';
     fila.style.setProperty('--result-color', p.colorPrincipal);
     fila.style.setProperty('--result-bg', p.colorSuave);
 
     const nombre = document.createElement('div');
     nombre.className = 'profile-result-name';
     nombre.textContent = p.perfil;
-    if (p.destacado) {
-      const subtitulo = document.createElement('small');
-      subtitulo.textContent = 'PERFIL DESTINATARIO';
-      nombre.append(subtitulo);
-    }
     const numero = document.createElement('div');
     numero.className = 'profile-result-igh';
     numero.textContent = nfmt(p.igh, 2);
@@ -298,11 +290,9 @@ function dibujarTarjeta(r) {
   txt('ÍNDICE GLOBAL HERA POR PERFIL',54,649,20,col.ink,'800');
   txt('Una única evaluación · Tres resultados independientes',54,672,14,col.muted,'500');
   (r.resultadosPerfiles||[]).forEach((p,i)=>{
-    const x=54,y=698+i*91,width=1172,height=81,destacado=Boolean(p.destacado);
-    round(x,y,width,height,13,destacado?'#ecf7ee':'#f6faf7');
-    if(destacado)rect(x,y,7,height,'#40835e');
+    const x=54,y=698+i*91,width=1172,height=81;
+    round(x,y,width,height,13,'#f6faf7');
     txt(p.perfil,x+26,y+35,23,col.ink,'750');
-    if(destacado)txt('PERFIL DESTINATARIO',x+26,y+60,11,'#417c5d','800');
     txt(nfmt(p.igh,2),x+582,y+51,36,col.dark,'800');
     txt('/5',x+680,y+51,20,col.muted,'600');
     round(x+833,y+19,312,44,10,p.colorSuave||col.soft);
@@ -342,4 +332,6 @@ $('reiniciar').addEventListener('click', () => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+// Confirmamos el controlador de envío antes de iniciar cualquier conexión externa.
+window.HERA_INTERFAZ_INICIADA = true;
 iniciarPuente();
