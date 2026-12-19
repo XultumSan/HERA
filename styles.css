@@ -493,9 +493,6 @@ footer a span { padding-left: 4px; }
 
 /* HERA v1.1 Beta · Comparativa multperfil y contraste de resultados */
 .fields.evaluator-row { grid-template-columns: minmax(0, 1fr); max-width: 430px; }
-.optional-heading { font-size: .73em; color: #638577; font-weight: 560; }
-.destination-field { max-width: 560px; }
-.destination-field select { background: #f7faf8; border-color: #b7d4c2; }
 .profiles-comparison {
   margin-top: 16px;
   padding-top: 16px;
@@ -557,45 +554,6 @@ footer a span { padding-left: 4px; }
   line-height: 1.45;
   margin: 10px 0 2px;
 }
-.feedback-panel {
-  margin-top: 16px;
-  padding: 17px 15px;
-  border: 1px solid #e3ebe5;
-  border-radius: 11px;
-  background: #fcfdfc;
-}
-.feedback-panel h4 {
-  color: #2d5947;
-  font-size: 13px;
-  font-weight: 800;
-  margin: 0 0 6px;
-}
-.feedback-panel > p {
-  color: #718578;
-  font-size: 11px;
-  margin: 0 0 12px;
-  line-height: 1.5;
-}
-.feedback-evaluaciones { display: grid; gap: 9px; margin-bottom: 12px; }
-.feedback-item { display: grid; grid-template-columns: minmax(0, 1fr) 1fr; gap: 8px; align-items: center; }
-.feedback-item label { font-size: 10px; font-weight: 710; line-height: 1.3; color: #40624e; }
-.feedback-item select { font-size: 11px; min-height: 39px; background: #fff; padding: 8px; }
-.feedback-panel textarea {
-  box-sizing: border-box;
-  width: 100%;
-  resize: vertical;
-  min-height: 71px;
-  padding: 10px;
-  border-radius: 9px;
-  background: #fff;
-  border: 1px solid #d2e0d9;
-  color: #31503c;
-  font: inherit;
-  font-size: 12px;
-}
-.feedback-panel textarea:focus { outline: 0; border-color: #7aa996; box-shadow: 0 0 0 3px rgba(79,143,111,.14); }
-.feedback-panel .button { margin-top: 10px; font-size: 11px; padding: 10px 15px; }
-.feedback-panel .hint { margin-top: 9px; }
 .powered-by { color: #6b8375; font-size: 11px; white-space: nowrap; }
 .powered-by strong { color: #245c4b; font-size: 12px; }
 footer { flex-wrap: wrap; }
@@ -605,6 +563,5 @@ footer { flex-wrap: wrap; }
 @media (max-width: 650px) {
   .profile-result { grid-template-columns: minmax(0,1fr) 64px minmax(85px,.75fr); }
   .profile-result-igh { font-size: 19px; }
-  .feedback-item { grid-template-columns: 1fr; }
   .powered-by { white-space: normal; }
 }
