@@ -7,7 +7,7 @@
   <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=1.1.2">
+  <link rel="stylesheet" href="./styles.css?v=1.1.4">
   <title>HERA · Evaluación de rutas</title>
 </head>
 <body>
@@ -114,17 +114,6 @@
       </div>
       <div class="result-actions"><button id="descargar" type="button" class="button primary">Descargar tarjeta PNG</button><button id="reiniciar" type="button" class="button outline">Nueva evaluación</button></div>
       <p class="status" id="result-status" role="status" aria-live="polite"></p>
-      <section class="feedback-panel" aria-labelledby="feedback-title">
-        <h4 id="feedback-title">Contraste con la percepción del evaluador</h4>
-        <p>¿Cómo valorarías la dificultad real para cada perfil? Es opcional y ayudará a contrastar los resultados durante la validación del método.</p>
-        <form id="feedback-form">
-          <div id="feedback-evaluaciones" class="feedback-evaluaciones"></div>
-          <div class="field"><label for="feedback-notas">Observaciones <span>(opcional)</span></label><textarea id="feedback-notas" maxlength="500" rows="3" placeholder="Describe brevemente las diferencias observadas, si las hay."></textarea></div>
-          <button type="submit" class="button outline" id="guardar-feedback" disabled>Guardar contraste de dificultad</button>
-          <p class="hint" id="feedback-ayuda">El contraste puede guardarse cuando Google Sheets esté conectado.</p>
-          <p class="status" id="feedback-status" role="status" aria-live="polite"></p>
-        </form>
-      </section>
     </section>
         <div class="aside-blank" aria-hidden="true">
           <div class="aside-blank-top"><span class="blank-icon">⌁</span><span>RESULTADO DE LA EVALUACIÓN</span></div>
@@ -156,7 +145,7 @@
         aviso.className = 'status error';
       }
     });
-    import('./app.js?v=1.1.2').catch(function () {
+    import('./app.js?v=1.1.4').catch(function () {
       const aviso = document.getElementById('status');
       aviso.textContent = 'Error de carga de HERA. Recarga la página para obtener los archivos actualizados.';
       aviso.className = 'status error';
