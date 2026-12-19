@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17402d">
+  <meta name="theme-color" content="#265b4c">
   <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
@@ -13,23 +13,38 @@
 <body>
   <div class="page">
     <header class="top">
-      <div class="brand-mark" aria-hidden="true">H</div>
-      <div class="brand-line"><strong>HERA</strong><span>Herramienta de Evaluación de Rutas y Actividades</span></div>
-      <span class="version">BETA · v1.0</span>
+      <a class="brand" href="./" aria-label="HERA · Inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 56 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 39 21 14l9 13 8-12 15 24" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="m14 25 7-11 9 13 8-12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".42"/></svg>
+        </span>
+        <span class="brand-name"><strong>HERA</strong><small>Herramienta de Evaluación<br>de Rutas y Actividades</small></span>
+      </a>
+      <div class="top-right"><span class="top-description">EVALUACIÓN DE RUTAS · MÉTODO HERA</span><span class="version"><span class="version-dot" aria-hidden="true"></span> FASE BETA</span></div>
     </header>
 
-    <section class="intro">
+    <section class="intro" aria-labelledby="intro-title">
       <div class="intro-copy">
-        <p class="eyebrow">MÉTODO HERA</p>
-        <h1>Evalúa una ruta.<br><em>Comprende su dificultad.</em></h1>
-        <p>Introduce los datos y valora las características del recorrido. Obtendrás los índices de esfuerzo, técnica, exposición y una tarjeta lista para descargar.</p>
+        <p class="eyebrow"><span class="eyebrow-line"></span> HERRAMIENTA DE EVALUACIÓN</p>
+        <h1 id="intro-title">Evalúa tu ruta.<br><em>Comprende su dificultad.</em></h1>
+        <p>Un análisis estructurado del esfuerzo, la exigencia técnica y la exposición de una actividad de montaña, adaptado al perfil del usuario.</p>
       </div>
-      <div class="intro-art" aria-hidden="true">
-        <svg viewBox="0 0 360 180" fill="none"><path d="M0 166L87 69l51 60 43-82 85 105 53-63 41 77" stroke="#a0c9b0" stroke-width="2"/><path d="M0 178L87 81l51 60 43-82 85 105 53-63 41 77" stroke="#e9f4ed" stroke-width="2"/><circle cx="180" cy="47" r="8" fill="#d3a75d"/><path d="M28 148h80m80-10h100" stroke="#e9f4ed" stroke-width="1" stroke-dasharray="5 8"/></svg>
-      </div>
+      <svg class="intro-art" viewBox="0 0 740 260" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="montana-fondo" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#dfebea"/><stop offset="1" stop-color="#f8fbf8"/></linearGradient>
+          <linearGradient id="montana-medio" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a7c0bd"/><stop offset="1" stop-color="#dfebe5"/></linearGradient>
+          <linearGradient id="montana-primer" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#587d70"/><stop offset="1" stop-color="#d9e8dc"/></linearGradient>
+        </defs>
+        <path d="M0 180 92 134l58 20 95-90 59 64 58-43 76 63 77-113 70 76 53-47 102 83v113H0Z" fill="url(#montana-fondo)"/>
+        <path d="m151 155 94-91 59 64 58-43 76 63 77-113 70 76 53-47 102 83" fill="none" stroke="#799c99" stroke-width="1.5" opacity=".4"/>
+        <path d="M0 232 104 172l61 28 83-50 67 22 107-87 55 74 68-45 82 48 113-44v142H0Z" fill="url(#montana-medio)" opacity=".74"/>
+        <path d="M0 252 125 218l102 5 102-57 71 33 125-82 83 63 132-32v112H0Z" fill="url(#montana-primer)" opacity=".46"/>
+        <path d="M445 159 525 117l83 63 132-32" fill="none" stroke="#2b6655" stroke-width="1.8" opacity=".25"/>
+        <path d="M32 237c109-34 153-1 238-20s148-63 250-38 159 11 220-6" fill="none" stroke="#fff" stroke-width="2" opacity=".48"/>
+        <path d="M0 252c114-27 188 3 286-15s134-44 236-28 151 7 218-10" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>
+      </svg>
     </section>
 
-    <div id="modo" class="mode" role="status">Modo autónomo: cálculo y descarga en este dispositivo. No se envían datos a ningún servidor.</div>
+    <div id="modo" class="mode" role="status"><span class="mode-dot" aria-hidden="true"></span><span class="mode-text">Modo autónomo: cálculo y descarga en este dispositivo. No se envían datos a ningún servidor.</span></div>
 
     <main class="layout">
       <section class="panel form-panel" aria-labelledby="form-title">
@@ -75,15 +90,6 @@
       </section>
 
       <aside class="aside" aria-label="Información del método">
-        <div class="aside-card"><p class="eyebrow">ASÍ FUNCIONA</p><h3>Tres índices. Una evaluación.</h3>
-          <div class="aside-index"><span>IE</span><div><b>Esfuerzo</b><small>Distancia, desnivel y duración</small></div></div>
-          <div class="aside-index"><span>IT</span><div><b>Técnica</b><small>Terreno, orientación y trazado</small></div></div>
-          <div class="aside-index"><span>IR</span><div><b>Riesgo / exposición</b><small>Exposición, evacuación y ambiente</small></div></div>
-        </div>
-        <div class="aside-note">La escala de factores es de 1 a 5. Se aplican normalización y reglas de arrastre por factores críticos en IT e IR, siguiendo la configuración de HERA.</div>
-      </aside>
-    </main>
-
     <section id="resultado" class="results" hidden aria-labelledby="resultado-title">
       <div class="section-heading"><span class="number">04</span><div><h2 id="resultado-title">Resultado de la evaluación</h2><p>Consulta y descarga la tarjeta de la ruta.</p></div></div>
       <div id="tarjeta" class="result-card">
@@ -104,7 +110,23 @@
       <div class="result-actions"><button id="descargar" type="button" class="button primary">Descargar tarjeta PNG</button><button id="reiniciar" type="button" class="button outline">Nueva evaluación</button></div>
       <p class="status" id="result-status" role="status" aria-live="polite"></p>
     </section>
-    <footer>Método HERA · Herramienta en fase beta. Evaluación orientativa de rutas. Consulta el <a href="https://zenodo.org/records/18054228" target="_blank" rel="noopener noreferrer">artículo científico del Método HERA publicado en Zenodo</a>.</footer>
+        <div class="aside-blank" aria-hidden="true">
+          <div class="aside-blank-top"><span class="blank-icon">⌁</span><span>RESULTADO DE LA EVALUACIÓN</span></div>
+          <h3>Tu ruta, de un vistazo.</h3>
+          <p>Completa los datos y valora los factores para consultar los índices de esfuerzo, técnica, exposición y nivel global HERA.</p>
+          <div class="blank-indices"><div><b>IE</b><span>—</span></div><div><b>IT</b><span>—</span></div><div><b>IR</b><span>—</span></div></div>
+          <div class="blank-total"><span>ÍNDICE GLOBAL HERA</span><strong>— / 5</strong></div>
+        </div>
+        <div class="aside-card"><p class="eyebrow">ASÍ FUNCIONA</p><h3>Tres índices. Una evaluación.</h3>
+          <div class="aside-index"><span>IE</span><div><b>Esfuerzo</b><small>Distancia, desnivel y duración</small></div></div>
+          <div class="aside-index"><span>IT</span><div><b>Técnica</b><small>Terreno, orientación y trazado</small></div></div>
+          <div class="aside-index"><span>IR</span><div><b>Riesgo / exposición</b><small>Exposición, evacuación y ambiente</small></div></div>
+        </div>
+        <div class="aside-note">La escala de factores es de 1 a 5. Se aplican normalización y reglas de arrastre por factores críticos en IT e IR, siguiendo la configuración de HERA.</div>
+      </aside>
+    </main>
+
+    <footer><div class="footer-left"><strong>HERA</strong><span>Herramienta en fase <b>beta</b> · Evaluación orientativa de rutas</span></div><a href="https://zenodo.org/records/18054228" target="_blank" rel="noopener noreferrer">Fundamento científico · Publicación en Zenodo <span aria-hidden="true">↗</span></a></footer>
   </div>
   <script type="module" src="./app.js"></script>
 </body>
