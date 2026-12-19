@@ -29,7 +29,7 @@ A1, A2 y A3 siguen determinados por distancia, desnivel positivo y duración. B1
 - Muestra siempre los tres IGH y sus niveles, sin elegir ni destacar un perfil.
 - Conserva IE, IT, IR, avisos técnicos y de exposición, riesgo y datos básicos de la ruta.
 - La tarjeta descargable en PNG refleja los tres perfiles.
-- El contraste opcional permite indicar la **dificultad percibida (1–5)** para cada perfil y añadir observaciones; puede valorarse uno, dos o los tres.
+- No se solicita ninguna valoración adicional de los perfiles tras generar los resultados.
 
 ## Registro en Google Sheets: compatibilidad
 
@@ -37,9 +37,9 @@ La hoja histórica **Respuestas de formulario 1** conserva intactas las columnas
 
 - AK:AN: versión del algoritmo, ID de evaluación, evaluador/alias y columna de compatibilidad para el perfil destinatario (vacía en la interfaz actual).
 - AO:AW: IGH, nivel numérico y texto del nivel para **cada uno de los tres perfiles**.
-- AX:BE: tres niveles percibidos opcionales, observaciones, fecha de feedback y tres diferencias entre nivel percibido y calculado.
+- AX:BE: columnas reservadas por compatibilidad para una posible validación posterior; el frontend actual no solicita ni envía feedback.
 
-Los factores originales A1–C3 y los índices IE/IT/IR siguen en las posiciones históricas. Solo se inserta **una fila por envío de evaluación**, no tres. El feedback posterior actualiza esa misma fila mediante su identificador.
+Los factores originales A1–C3 y los índices IE/IT/IR siguen en las posiciones históricas. Solo se inserta **una fila por envío de evaluación**, no tres.
 
 En las columnas históricas que antes mostraban un IGH único, este valor se deja vacío para no atribuir arbitrariamente un perfil. Los tres resultados figuran en las nuevas columnas AO:AW.
 
@@ -57,7 +57,7 @@ El evaluador puede usar un nombre o alias opcional. Se genera un ID único para 
    - **PARENT_ORIGIN**: https://xultumsan.github.io
 5. Guarda. Ve a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión → Implementar**. Esto mantiene la URL de /exec actual.
 6. Comprueba en la web que aparece «Conectado a Google Sheets · HERA v1.1 Beta».
-7. Haz una evaluación de prueba, comprueba los nueve factores, tres IGH y tres niveles en **la misma fila**, y registra un contraste. Comprueba también el correo, si se habilita.
+7. Haz una evaluación de prueba, comprueba los nueve factores, tres IGH y tres niveles en **la misma fila**. Comprueba también el correo, si se habilita.
 
 La web comprueba la versión del puente antes de permitir registro y envío; si detecta una versión antigua, funciona únicamente en modo autónomo.
 
@@ -78,3 +78,5 @@ Para cambios metodológicos futuros, no modificar los límites de niveles ni las
 ## Ajuste de la interfaz tras la revisión de v1.1 Beta
 
 Se ha suprimido por completo el selector de perfil destinatario del formulario y del panel de resultados. La aplicación calcula siempre los tres perfiles y no establece ningún resultado prioritario. Se ha añadido una barrera para evitar que un error de carga de JavaScript provoque una recarga del formulario sin calcular y un identificador de versión en los recursos estáticos para evitar scripts antiguos en caché.
+
+La versión de interfaz actual no muestra los apartados de selección de perfil destinatario ni contraste con la percepción del evaluador. Se conservan los tres cálculos automáticos y el resto de datos de la ruta.
