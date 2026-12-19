@@ -1,5 +1,5 @@
-import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.4';
-import { APPS_SCRIPT_URL } from './config.js?v=1.1.4';
+import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.5';
+import { APPS_SCRIPT_URL } from './config.js?v=1.1.5';
 
 const $ = id => document.getElementById(id);
 const form = $('hera-form');
@@ -15,6 +15,23 @@ const CANAL = 'HERA_BRIDGE_V1';
 function escribir(id, value) { $(id).textContent = String(value ?? ''); }
 function nfmt(value, digits = 2) { return Number(value).toLocaleString('es-ES', { maximumFractionDigits: digits }); }
 function mensaje(texto, tipo = '', destino = status) { destino.textContent = texto; destino.className = `status ${tipo}`; }
+
+const campoCorreo = $('email');
+const opcionCorreo = $('enviar-correo');
+const ayudaCorreo = $('email-ayuda');
+
+function actualizarEnvioCorreo(conectado, texto) {
+  campoCorreo.disabled = !conectado;
+  opcionCorreo.disabled = !conectado;
+  if (!conectado) {
+    opcionCorreo.checked = false;
+    campoCorreo.required = false;
+  }
+  ayudaCorreo.textContent = texto;
+}
+opcionCorreo.addEventListener('change', () => {
+  campoCorreo.required = opcionCorreo.checked;
+});
 
 Object.entries(CRITERIOS).forEach(([id, c]) => {
   const item = document.createElement('div'); item.className = 'criteria-item';
@@ -50,13 +67,17 @@ function obtenerDatos() {
 // El token aleatorio de cada carga impide aceptar respuestas de otras ventanas.
 function iniciarPuente() {
   const urlTexto = APPS_SCRIPT_URL.trim();
-  if (!urlTexto) return;
+  if (!urlTexto) {
+    actualizarEnvioCorreo(false, 'El envío directo por correo no está configurado. Puedes descargar la tarjeta PNG.');
+    return;
+  }
   let url;
   try {
     url = new URL(urlTexto);
     if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' || !url.pathname.endsWith('/exec')) throw new Error('URL inválida');
   } catch {
     mensaje('La URL de Apps Script en config.js no es válida.', 'error');
+    actualizarEnvioCorreo(false, 'La conexión del correo no está configurada correctamente. Puedes descargar la tarjeta PNG.');
     return;
   }
   const nonce = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^a-zA-Z0-9-]/g, '');
@@ -84,18 +105,24 @@ function iniciarPuente() {
         throw new Error('Backend antiguo');
       }
       backendVerified = true;
-      $('email-zone').hidden = false;
-      $('modo').textContent = 'Conectado a Google Sheets · HERA v1.1 Beta: registro, feedback y correo disponibles.';
+      actualizarEnvioCorreo(true, 'Envío directo disponible. Introduce el correo y marca la casilla para recibir la tarjeta PNG al calcular.');
+      $('modo').textContent = 'Conectado a Google Sheets · HERA v1.1 Beta: registro y envío por correo disponibles.';
     }).catch(() => {
       backend = null;
       bridgeReady = false;
       backendVerified = false;
-      $('email-zone').hidden = true;
+      actualizarEnvioCorreo(false, 'El envío directo está pendiente de conectar Google Apps Script. La descarga PNG funciona sin conexión.');
       $('modo').textContent = 'Modo autónomo · HERA v1.1 Beta. Pendiente actualizar Google Apps Script para registrar y enviar datos.';
     });
   });
   $('modo').textContent = 'Conectando con el registro de Google Sheets… Si falla, los cálculos seguirán disponibles en este dispositivo.';
-  setTimeout(() => { if (!bridgeReady) $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles; no hay conexión confirmada con Google Sheets.'; }, 9000);
+  actualizarEnvioCorreo(false, 'Comprobando la conexión de envío por correo…');
+  setTimeout(() => {
+    if (!backendVerified) {
+      $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles; no hay conexión confirmada con Google Sheets.';
+      actualizarEnvioCorreo(false, 'El envío directo todavía no está disponible. Puedes descargar la tarjeta PNG.');
+    }
+  }, 9000);
 }
 
 function llamarBackend(accion, payload) {
@@ -114,6 +141,9 @@ form.addEventListener('submit', async e => {
   $('submit').disabled = true;
   try {
     const datos = obtenerDatos();
+    if (opcionCorreo.checked && !String(datos.email || '').trim()) {
+      throw new Error('Introduce un correo electrónico para enviar la tarjeta.');
+    }
     // Validación local antes del registro, incluso con servicio disponible.
     const local = calcularHera(datos);
     let r = local, guardado = false;
