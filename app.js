@@ -1,5 +1,5 @@
-import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.2';
-import { APPS_SCRIPT_URL } from './config.js?v=1.1.2';
+import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.4';
+import { APPS_SCRIPT_URL } from './config.js?v=1.1.4';
 
 const $ = id => document.getElementById(id);
 const form = $('hera-form');
@@ -27,22 +27,6 @@ Object.entries(CRITERIOS).forEach(([id, c]) => {
   item.append(label, select);
   $(id.startsWith('b') ? 'tecnicos' : 'riesgos').append(item);
 });
-const ESCALA_PERCEPCION = ['Muy baja', 'Baja', 'Moderada', 'Alta', 'Muy alta'];
-Object.keys(PERFILES).forEach((perfil, i) => {
-  const contenedor = document.createElement('div');
-  contenedor.className = 'feedback-item';
-  const label = document.createElement('label');
-  label.htmlFor = 'feedback-perfil-' + i;
-  label.textContent = perfil;
-  const select = document.createElement('select');
-  select.id = 'feedback-perfil-' + i;
-  select.name = 'feedbackPerfil' + i;
-  select.add(new Option('Sin valoración', ''));
-  ESCALA_PERCEPCION.forEach((v, j) => select.add(new Option((j + 1) + ' · ' + v, String(j + 1))));
-  contenedor.append(label, select);
-  $('feedback-evaluaciones').append(contenedor);
-});
-
 ['distancia', 'desnivel', 'duracion'].forEach(id => $(id).addEventListener('input', previsualizarEsfuerzo));
 function previsualizarEsfuerzo() {
   const ids = ['distancia', 'desnivel', 'duracion'];
@@ -107,7 +91,6 @@ function iniciarPuente() {
       bridgeReady = false;
       backendVerified = false;
       $('email-zone').hidden = true;
-      $('guardar-feedback').disabled = true;
       $('modo').textContent = 'Modo autónomo · HERA v1.1 Beta. Pendiente actualizar Google Apps Script para registrar y enviar datos.';
     });
   });
@@ -144,12 +127,6 @@ form.addEventListener('submit', async e => {
     }
     ultimo = { ...r, guardado };
     mostrarResultado(ultimo);
-    $('feedback-form').reset();
-    $('guardar-feedback').disabled = !(guardado && r.feedbackToken);
-    $('feedback-ayuda').textContent = guardado
-      ? 'El contraste se añadirá a esta misma evaluación en Google Sheets.'
-      : 'El contraste se guardará cuando esté disponible el registro en Google Sheets.';
-    mensaje('', '', $('feedback-status'));
     if (guardado) mensaje('Evaluación registrada correctamente.');
     else if (!backendVerified) mensaje('Evaluación calculada en modo autónomo; no se ha enviado ni guardado en Google Sheets.', 'warn');
     $('resultado').hidden = false;
@@ -209,38 +186,6 @@ function mostrarResultado(r) {
     contenedor.append(fila);
   });
 }
-
-$('feedback-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const destino = $('feedback-status');
-  if (!ultimo?.guardado || !ultimo?.feedbackToken || !ultimo?.idEvaluacion) {
-    mensaje('Para registrar el contraste es necesaria la conexión con Google Sheets.', 'warn', destino);
-    return;
-  }
-  const percepciones = [0, 1, 2].map(i => {
-    const v = $('feedback-perfil-' + i).value;
-    return v === '' ? null : Number(v);
-  });
-  if (percepciones.every(v => v === null)) {
-    mensaje('Selecciona al menos un nivel de dificultad percibida.', 'warn', destino);
-    return;
-  }
-  $('guardar-feedback').disabled = true;
-  mensaje('Guardando el contraste...', '', destino);
-  try {
-    await llamarBackend('feedback', {
-      token: ultimo.feedbackToken,
-      idEvaluacion: ultimo.idEvaluacion,
-      percepciones,
-      observaciones: $('feedback-notas').value.trim()
-    });
-    mensaje('Contraste guardado en la misma evaluación.', '', destino);
-  } catch (error) {
-    mensaje('No se pudo registrar el contraste: ' + error.message, 'error', destino);
-  } finally {
-    $('guardar-feedback').disabled = false;
-  }
-});
 
 // Tarjeta PNG HERA v1.1: tres IGH en una sola evaluación.
 function dibujarTarjeta(r) {
@@ -323,7 +268,7 @@ $('descargar').addEventListener('click', () => {
   } catch (error) { mensaje(`No se pudo descargar la tarjeta: ${error.message}`, 'error', rstatus); }
 });
 $('reiniciar').addEventListener('click', () => {
-  form.reset();$('feedback-form').reset();$('guardar-feedback').disabled=true;ultimo=null;$('resultado').hidden=true;
+  form.reset();ultimo=null;$('resultado').hidden=true;
   ['a1','a2','a3'].forEach(id => escribir(`prev-${id}`,'—'));
   mensaje('');mensaje('', '', rstatus);
   window.scrollTo({top:0,behavior:'smooth'});
