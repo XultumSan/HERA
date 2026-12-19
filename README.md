@@ -10,7 +10,7 @@ Publicación del método: https://zenodo.org/records/18054228
 
 ## Novedades metodológicas en v1.1 Beta
 
-Una sola evaluación de los **nueve factores** produce **tres resultados** según el perfil de usuario. Ya no hay perfil obligatorio. Se puede seleccionar un **perfil destinatario opcional**, que se destaca sin ocultar los demás.
+Una sola evaluación de los **nueve factores** produce **tres resultados** según el perfil de usuario. No hay selección de perfil destinatario: los tres resultados se calculan y muestran siempre en igualdad de condiciones.
 
 El cálculo de IE, IT e IR, su normalización y el arrastre de factores críticos se realizan una sola vez. Las ponderaciones existentes se conservan:
 
@@ -26,7 +26,7 @@ A1, A2 y A3 siguen determinados por distancia, desnivel positivo y duración. B1
 
 ## Pantalla y descarga
 
-- Muestra siempre los tres IGH y sus niveles, con destaque visual para el perfil destinatario si se indica.
+- Muestra siempre los tres IGH y sus niveles, sin elegir ni destacar un perfil.
 - Conserva IE, IT, IR, avisos técnicos y de exposición, riesgo y datos básicos de la ruta.
 - La tarjeta descargable en PNG refleja los tres perfiles.
 - El contraste opcional permite indicar la **dificultad percibida (1–5)** para cada perfil y añadir observaciones; puede valorarse uno, dos o los tres.
@@ -35,13 +35,13 @@ A1, A2 y A3 siguen determinados por distancia, desnivel positivo y duración. B1
 
 La hoja histórica **Respuestas de formulario 1** conserva intactas las columnas **A:AJ** de versiones anteriores. El nuevo backend, al guardar la primera evaluación v1.1, añade únicamente las columnas **AK:BE**. **No modifica las filas históricas.**
 
-- AK:AN: versión del algoritmo, ID de evaluación, evaluador/alias y perfil destinatario opcional.
+- AK:AN: versión del algoritmo, ID de evaluación, evaluador/alias y columna de compatibilidad para el perfil destinatario (vacía en la interfaz actual).
 - AO:AW: IGH, nivel numérico y texto del nivel para **cada uno de los tres perfiles**.
 - AX:BE: tres niveles percibidos opcionales, observaciones, fecha de feedback y tres diferencias entre nivel percibido y calculado.
 
 Los factores originales A1–C3 y los índices IE/IT/IR siguen en las posiciones históricas. Solo se inserta **una fila por envío de evaluación**, no tres. El feedback posterior actualiza esa misma fila mediante su identificador.
 
-En las columnas históricas que antes mostraban un IGH único, solo aparece el resultado del perfil destinatario **cuando se selecciona**; en caso contrario se dejan en blanco para evitar atribuir un perfil inexistente.
+En las columnas históricas que antes mostraban un IGH único, este valor se deja vacío para no atribuir arbitrariamente un perfil. Los tres resultados figuran en las nuevas columnas AO:AW.
 
 El evaluador puede usar un nombre o alias opcional. Se genera un ID único para cada evaluación. No se requiere registro de usuario.
 
@@ -74,3 +74,7 @@ Los valores guardados permiten contrastar los resultados con la dificultad perci
 Ejecutar **npm test** desde una copia local con Node.js; los casos incluyen los extremos de esfuerzo, el cálculo de los tres perfiles y 125 combinaciones posibles de IE, IT e IR.
 
 Para cambios metodológicos futuros, no modificar los límites de niveles ni las ponderaciones sin una revisión y aprobación explícitas.
+
+## Ajuste de la interfaz tras la revisión de v1.1 Beta
+
+Se ha suprimido por completo el selector de perfil destinatario del formulario y del panel de resultados. La aplicación calcula siempre los tres perfiles y no establece ningún resultado prioritario. Se ha añadido una barrera para evitar que un error de carga de JavaScript provoque una recarga del formulario sin calcular y un identificador de versión en los recursos estáticos para evitar scripts antiguos en caché.
