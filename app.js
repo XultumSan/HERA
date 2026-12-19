@@ -1,4 +1,4 @@
-import { calcularHera, esfuerzoAutomatico, CRITERIOS, PERFILES } from './hera.js';
+import { calcularHera, valorDuracion, CRITERIOS, CRITERIOS_ESFUERZO, PERFILES } from './hera.js';
 import { APPS_SCRIPT_URL } from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -14,6 +14,13 @@ const CANAL = 'HERA_BRIDGE_V1';
 function escribir(id, value) { $(id).textContent = String(value ?? ''); }
 function nfmt(value, digits = 2) { return Number(value).toLocaleString('es-ES', { maximumFractionDigits: digits }); }
 function mensaje(texto, tipo = '', destino = status) { destino.textContent = texto; destino.className = `status ${tipo}`; }
+
+Object.entries(CRITERIOS_ESFUERZO).forEach(([id, criterio]) => {
+  const select = $(id);
+  select.add(new Option('Selecciona el tramo', '', true, true));
+  select.options[0].disabled = true;
+  criterio.opciones.forEach((opcion, i) => select.add(new Option(`${i + 1} — ${opcion}`, String(i + 1))));
+});
 
 Object.entries(CRITERIOS).forEach(([id, c]) => {
   const item = document.createElement('div'); item.className = 'criteria-item';
@@ -34,22 +41,17 @@ Object.keys(PERFILES).forEach((perfil, i) => {
   label.append(radio, text); $('perfiles').append(label);
 });
 
-['distancia', 'desnivel', 'duracion'].forEach(id => $(id).addEventListener('input', previsualizarEsfuerzo));
+$('duracion').addEventListener('input', previsualizarEsfuerzo);
 function previsualizarEsfuerzo() {
-  const ids = ['distancia', 'desnivel', 'duracion'];
-  if (ids.some(id => !$(id).value)) {
-    ['a1','a2','a3'].forEach(id => escribir(`prev-${id}`, '—'));
-    return;
-  }
-  try {
-    const v = esfuerzoAutomatico($('distancia').value, $('desnivel').value, $('duracion').value);
-    Object.entries(v).forEach(([id, value]) => escribir(`prev-${id}`, value));
-  } catch { ['a1','a2','a3'].forEach(id => escribir(`prev-${id}`, '—')); }
+  const input = $('duracion');
+  if (input.value === '') { escribir('prev-a3', '—'); return; }
+  try { escribir('prev-a3', valorDuracion(input.value)); }
+  catch { escribir('prev-a3', '—'); }
 }
 
 function obtenerDatos() {
   const data = Object.fromEntries(new FormData(form).entries());
-  ['distancia','desnivel','duracion'].forEach(id => data[id] = Number(data[id]));
+  data.duracion = Number(data.duracion);
   return data;
 }
 
@@ -85,8 +87,18 @@ function iniciarPuente() {
       clearTimeout(timer); PENDIENTES.delete(msg.id);
       if (msg.ok) resolve(msg.resultado); else reject(new Error(msg.error || 'Error del servidor'));
     };
-    $('email-zone').hidden = false;
-    $('modo').textContent = 'Conectado a Google Sheets: las evaluaciones se registran y puede enviarse la tarjeta por correo.';
+    // El servidor antiguo interpreta mal los factores manuales A1/A2.
+    // Hasta que se actualice Apps Script, se usa exclusivamente el cálculo local.
+    llamarBackend('version', {}).then(version => {
+      if (version?.schema !== 2) throw new Error('Versión antigua del conector');
+      $('email-zone').hidden = false;
+      $('modo').textContent = 'Conectado a Google Sheets: las evaluaciones se registran y puede enviarse la tarjeta por correo.';
+    }).catch(() => {
+      bridgeReady = false;
+      backend = null;
+      $('email-zone').hidden = true;
+      $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles. Pendiente actualizar Google Apps Script para registrar y enviar tarjetas.';
+    });
   });
   $('modo').textContent = 'Conectando con el registro de Google Sheets… Si falla, los cálculos seguirán disponibles en este dispositivo.';
   setTimeout(() => { if (!bridgeReady) $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles; no hay conexión confirmada con Google Sheets.'; }, 9000);
@@ -144,8 +156,6 @@ function mostrarResultado(r) {
   level.style.setProperty('--soft', r.colorSuave);
   escribir('r-ruta', r.ruta); escribir('r-localizacion', r.localizacion);
   escribir('r-nivel', r.nivelTexto); escribir('r-nivel-num', `Nivel ${r.nivel}`);
-  escribir('r-distancia', `${nfmt(r.distancia)} km`);
-  escribir('r-desnivel', `${nfmt(r.desnivel, 0)} m`);
   escribir('r-duracion', `${nfmt(r.duracion)} h`);
   escribir('r-igh', nfmt(r.igh, 2));
   escribir('r-ie', r.ie); escribir('r-it', r.it); escribir('r-ir', r.ir);
@@ -196,12 +206,10 @@ function dibujarTarjeta(r) {
   txt(`Nivel ${r.nivel}`,908,281,23,colors.ink,'600');
 
   const facts = [
-    ['DISTANCIA',`${nfmt(r.distancia)} km`],
-    ['DESNIVEL +',`${nfmt(r.desnivel,0)} m`],
     ['DURACIÓN',`${nfmt(r.duracion)} h`],
     ['ÍNDICE GLOBAL',nfmt(r.igh,2)]
   ];
-  facts.forEach(([label,value],i)=>{const x=58+i*297;rounded(x,353,270,112,16,colors.bg);txt(label,x+20,389,14,colors.muted,'700');txt(value,x+20,435,31,colors.ink,'800');});
+  facts.forEach(([label,value],i)=>{const x=58+i*595;rounded(x,353,565,112,16,colors.bg);txt(label,x+20,389,14,colors.muted,'700');txt(value,x+20,435,31,colors.ink,'800');});
   [['IE','Esfuerzo',r.ie],['IT','Técnica',r.it],['IR','Exposición',r.ir]].forEach(([key,label,score],i)=>{
     const x=58+i*400;rounded(x,495,371,109,15,'#f8faf8');
     c.beginPath();c.arc(x+63,550,33,0,Math.PI*2);c.fillStyle=colors.dark;c.fill();
@@ -231,7 +239,7 @@ $('descargar').addEventListener('click', () => {
 });
 $('reiniciar').addEventListener('click', () => {
   form.reset();ultimo=null;$('resultado').hidden=true;
-  ['a1','a2','a3'].forEach(id => escribir(`prev-${id}`,'—'));
+  escribir('prev-a3', '—');
   mensaje('');mensaje('', '', rstatus);
   window.scrollTo({top:0,behavior:'smooth'});
 });
