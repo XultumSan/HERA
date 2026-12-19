@@ -62,12 +62,59 @@ export function esfuerzoAutomatico(distancia, desnivel, duracion) {
   };
 }
 
+export const VERSION_ALGORITMO = 'HERA v1.1 Beta';
+export const UMBRALES_IGH = Object.freeze([2, 3, 3.5, 4.3]);
+
+// La escala está definida por intervalos contiguos:
+// [1,2), [2,3), [3,3.5), [3.5,4.3), [4.3,5].
+// No se modifican los límites del método HERA.
+export function nivelDesdeIgh(igh) {
+  if (!Number.isFinite(igh) || igh < 1 || igh > 5) throw new Error('IGH fuera de rango.');
+  if (igh < UMBRALES_IGH[0]) return 1;
+  if (igh < UMBRALES_IGH[1]) return 2;
+  if (igh < UMBRALES_IGH[2]) return 3;
+  if (igh < UMBRALES_IGH[3]) return 4;
+  return 5;
+}
+
+export function calcularComparativa(ie, it, ir, perfilDestinatario = '') {
+  if (![ie, it, ir].every(v => Number.isInteger(v) && v >= 1 && v <= 5)) {
+    throw new Error('Los índices IE, IT e IR deben estar entre 1 y 5.');
+  }
+  if (perfilDestinatario && !(perfilDestinatario in PERFILES)) {
+    throw new Error('Perfil destinatario no válido.');
+  }
+  return Object.entries(PERFILES).map(([perfil, ponderaciones]) => {
+    // Centésimas enteras: evita errores de precisión en los umbrales
+    // sin cambiar las ponderaciones ni los límites de clasificación.
+    const centesimas = ie * Math.round(ponderaciones[0] * 100)
+      + it * Math.round(ponderaciones[1] * 100)
+      + ir * Math.round(ponderaciones[2] * 100);
+    const igh = centesimas / 100;
+    const nivel = nivelDesdeIgh(igh);
+    const meta = NIVELES[nivel - 1];
+    return {
+      perfil,
+      igh,
+      nivel,
+      nivelTexto: meta.texto,
+      colorPrincipal: meta.colorPrincipal,
+      colorSuave: meta.colorSuave,
+      destacado: Boolean(perfilDestinatario && perfil === perfilDestinatario)
+    };
+  });
+}
+
 export function calcularHera(datos) {
   const ruta = String(datos.ruta ?? '').trim();
   const localizacion = String(datos.localizacion ?? '').trim();
-  const perfil = String(datos.perfil ?? '').trim();
-  if (!ruta || !localizacion || !(perfil in PERFILES)) {
-    throw new Error('Indica el nombre, la localización y un perfil válido.');
+  const evaluador = String(datos.evaluador ?? '').trim();
+  const perfilDestinatario = String(datos.perfilDestinatario ?? '').trim();
+  if (!ruta || !localizacion) {
+    throw new Error('Indica el nombre y la localización de la ruta.');
+  }
+  if (perfilDestinatario && !(perfilDestinatario in PERFILES)) {
+    throw new Error('Selecciona un perfil destinatario válido.');
   }
 
   const esfuerzo = esfuerzoAutomatico(datos.distancia, datos.desnivel, datos.duracion);
@@ -76,17 +123,16 @@ export function calcularHera(datos) {
   if (![...b, ...c].every(v => Number.isInteger(v) && v >= 1 && v <= 5)) {
     throw new Error('Selecciona los seis criterios técnicos y de riesgo.');
   }
+
   const ieSuma = esfuerzo.a1 + esfuerzo.a2 + esfuerzo.a3;
   const itSuma = b.reduce((a, v) => a + v, 0);
   const irSuma = c.reduce((a, v) => a + v, 0);
   const ie = normalizar(ieSuma);
   const it = Math.max(normalizar(itSuma), factorCritico(Math.max(...b)));
   const ir = Math.max(normalizar(irSuma), factorCritico(Math.max(...c)));
-  const pesos = PERFILES[perfil];
-  // Sin redondear para asignar el nivel, igual que hace la hoja de cálculo.
-  const ighBruto = ie * pesos[0] + it * pesos[1] + ir * pesos[2];
-  const nivel = ighBruto < 2 ? 1 : ighBruto < 3 ? 2 : ighBruto < 3.5 ? 3 : ighBruto < 4.3 ? 4 : 5;
-  const meta = NIVELES[nivel - 1];
+
+  const resultadosPerfiles = calcularComparativa(ie, it, ir, perfilDestinatario);
+  const seleccionado = resultadosPerfiles.find(p => p.destacado) || null;
   const avisosTexto = [
     'Terreno técnico', 'Orientación compleja', 'Continuidad del trazado',
     'Exposición', 'Accesibilidad / evacuación', 'Condicionantes ambientales'
@@ -95,15 +141,30 @@ export function calcularHera(datos) {
   const riesgo = maxFactor >= 5 ? 'Riesgo elevado' : maxFactor >= 4 ? 'Riesgo moderado' : 'Sin riesgo reseñable';
 
   return {
-    ruta, localizacion, perfil,
+    ruta, localizacion, evaluador, perfilDestinatario,
+    // Conservados solo como valores opcionales para clientes antiguos;
+    // no representan un perfil obligatorio ni un resultado global único.
+    perfil: perfilDestinatario,
+    igh: seleccionado ? seleccionado.igh : null,
+    nivel: seleccionado ? seleccionado.nivel : null,
+    nivelTexto: seleccionado ? seleccionado.nivelTexto : '',
+    colorPrincipal: seleccionado ? seleccionado.colorPrincipal : '',
+    colorSuave: seleccionado ? seleccionado.colorSuave : '',
+    resultadosPerfiles,
+    versionAlgoritmo: VERSION_ALGORITMO,
     email: String(datos.email ?? '').trim(),
-    distancia: numero(datos.distancia), desnivel: numero(datos.desnivel),
+    distancia: numero(datos.distancia),
+    desnivel: numero(datos.desnivel),
     duracion: numero(datos.duracion),
-    factoresEsfuerzo: esfuerzo, ieSuma, itSuma, irSuma,
-    ie, it, ir, igh: ighBruto, nivel,
-    ...meta, nivelTexto: meta.texto, riesgo,
+    factoresEsfuerzo: esfuerzo,
+    factoresTecnicos: Object.fromEntries(['b1', 'b2', 'b3'].map((k,i) => [k, b[i]])),
+    factoresRiesgo: Object.fromEntries(['c1', 'c2', 'c3'].map((k,i) => [k, c[i]])),
+    ieSuma, itSuma, irSuma, ie, it, ir,
+    riesgo,
     avisos: [...b, ...c].flatMap((v, i) => v >= 4 ? [avisosTexto[i]] : []),
-    frase: `Dificultad estimada: ${meta.texto} (Nivel ${nivel}) para un perfil: ${perfil}`,
+    frase: seleccionado
+      ? 'Perfil destinatario: ' + seleccionado.perfil + ' · IGH ' + seleccionado.igh.toFixed(2) + ' · Nivel ' + seleccionado.nivel
+      : 'Comparativa de los tres perfiles de usuario.',
     textos: {
       lineaSuperior: 'Tu ruta evaluada de un vistazo',
       etiquetaIE: 'Demanda física',
