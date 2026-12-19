@@ -1,4 +1,4 @@
-import { calcularHera, esfuerzoAutomatico, CRITERIOS, PERFILES } from './hera.js';
+import { calcularHera, esfuerzoAutomatico, CRITERIOS, PERFILES, VERSION_ALGORITMO } from './hera.js';
 import { APPS_SCRIPT_URL } from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -26,12 +26,25 @@ Object.entries(CRITERIOS).forEach(([id, c]) => {
   item.append(label, select);
   $(id.startsWith('b') ? 'tecnicos' : 'riesgos').append(item);
 });
+// El perfil destinatario no es obligatorio: siempre se calculan los tres.
+Object.keys(PERFILES).forEach(perfil => {
+  $('perfil-destinatario').add(new Option(perfil, perfil));
+});
+
+const ESCALA_PERCEPCION = ['Muy baja', 'Baja', 'Moderada', 'Alta', 'Muy alta'];
 Object.keys(PERFILES).forEach((perfil, i) => {
-  const label = document.createElement('label'); label.className = 'profile';
-  const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'perfil'; radio.value = perfil; radio.required = true;
-  if (i === 0) radio.checked = true;
-  const text = document.createElement('span'); text.textContent = perfil;
-  label.append(radio, text); $('perfiles').append(label);
+  const contenedor = document.createElement('div');
+  contenedor.className = 'feedback-item';
+  const label = document.createElement('label');
+  label.htmlFor = 'feedback-perfil-' + i;
+  label.textContent = perfil;
+  const select = document.createElement('select');
+  select.id = 'feedback-perfil-' + i;
+  select.name = 'feedbackPerfil' + i;
+  select.add(new Option('Sin valoración', ''));
+  ESCALA_PERCEPCION.forEach((v, j) => select.add(new Option((j + 1) + ' · ' + v, String(j + 1))));
+  contenedor.append(label, select);
+  $('feedback-evaluaciones').append(contenedor);
 });
 
 ['distancia', 'desnivel', 'duracion'].forEach(id => $(id).addEventListener('input', previsualizarEsfuerzo));
@@ -85,8 +98,20 @@ function iniciarPuente() {
       clearTimeout(timer); PENDIENTES.delete(msg.id);
       if (msg.ok) resolve(msg.resultado); else reject(new Error(msg.error || 'Error del servidor'));
     };
-    $('email-zone').hidden = false;
-    $('modo').textContent = 'Conectado a Google Sheets: las evaluaciones se registran y puede enviarse la tarjeta por correo.';
+    // La versión 1.1 exige un backend compatible para evitar registros parciales.
+    llamarBackend('version', {}).then(info => {
+      if (!info || info.schema !== 11 || info.versionAlgoritmo !== VERSION_ALGORITMO) {
+        throw new Error('Backend antiguo');
+      }
+      $('email-zone').hidden = false;
+      $('modo').textContent = 'Conectado a Google Sheets · HERA v1.1 Beta: registro, feedback y correo disponibles.';
+    }).catch(() => {
+      backend = null;
+      bridgeReady = false;
+      $('email-zone').hidden = true;
+      $('guardar-feedback').disabled = true;
+      $('modo').textContent = 'Modo autónomo · HERA v1.1 Beta. Pendiente actualizar Google Apps Script para registrar y enviar datos.';
+    });
   });
   $('modo').textContent = 'Conectando con el registro de Google Sheets… Si falla, los cálculos seguirán disponibles en este dispositivo.';
   setTimeout(() => { if (!bridgeReady) $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles; no hay conexión confirmada con Google Sheets.'; }, 9000);
@@ -121,6 +146,12 @@ form.addEventListener('submit', async e => {
     }
     ultimo = { ...r, guardado };
     mostrarResultado(ultimo);
+    $('feedback-form').reset();
+    $('guardar-feedback').disabled = !(guardado && r.feedbackToken);
+    $('feedback-ayuda').textContent = guardado
+      ? 'El contraste se añadirá a esta misma evaluación en Google Sheets.'
+      : 'El contraste se guardará cuando esté disponible el registro en Google Sheets.';
+    mensaje('', '', $('feedback-status'));
     if (guardado) mensaje('Evaluación registrada correctamente.');
     else if (!bridgeReady) mensaje('Evaluación calculada en modo autónomo; no se ha enviado ni guardado en Google Sheets.', 'warn');
     $('resultado').hidden = false;
@@ -139,20 +170,85 @@ form.addEventListener('submit', async e => {
 });
 
 function mostrarResultado(r) {
-  const level = $('r-level');
-  level.style.setProperty('--level', r.colorPrincipal);
-  level.style.setProperty('--soft', r.colorSuave);
-  escribir('r-ruta', r.ruta); escribir('r-localizacion', r.localizacion);
-  escribir('r-nivel', r.nivelTexto); escribir('r-nivel-num', `Nivel ${r.nivel}`);
-  escribir('r-distancia', `${nfmt(r.distancia)} km`);
-  escribir('r-desnivel', `${nfmt(r.desnivel, 0)} m`);
-  escribir('r-duracion', `${nfmt(r.duracion)} h`);
-  escribir('r-igh', nfmt(r.igh, 2));
-  escribir('r-ie', r.ie); escribir('r-it', r.it); escribir('r-ir', r.ir);
-  escribir('r-perfil', r.perfil); escribir('r-riesgo', r.riesgo);
+  escribir('r-ruta', r.ruta);
+  escribir('r-localizacion', r.localizacion);
+  escribir('r-distancia', nfmt(r.distancia) + ' km');
+  escribir('r-desnivel', nfmt(r.desnivel, 0) + ' m');
+  escribir('r-duracion', nfmt(r.duracion) + ' h');
+  escribir('r-ie', r.ie);
+  escribir('r-it', r.it);
+  escribir('r-ir', r.ir);
+  escribir('r-perfil', r.perfilDestinatario || 'Sin perfil prioritario');
+  escribir('r-riesgo', r.riesgo);
   escribir('r-avisos', r.avisos?.length ? r.avisos.join(' · ') : 'Sin avisos activados');
   escribir('r-legal', r.textos?.avisoLegal || 'Evaluación orientativa según el Método HERA.');
+
+  if (!Array.isArray(r.resultadosPerfiles) || r.resultadosPerfiles.length !== 3) {
+    throw new Error('El resultado no contiene los tres perfiles HERA.');
+  }
+  const contenedor = $('r-perfiles');
+  contenedor.replaceChildren();
+  r.resultadosPerfiles.forEach(p => {
+    const fila = document.createElement('div');
+    fila.className = 'profile-result' + (p.destacado ? ' selected' : '');
+    fila.style.setProperty('--result-color', p.colorPrincipal);
+    fila.style.setProperty('--result-bg', p.colorSuave);
+
+    const nombre = document.createElement('div');
+    nombre.className = 'profile-result-name';
+    nombre.textContent = p.perfil;
+    if (p.destacado) {
+      const subtitulo = document.createElement('small');
+      subtitulo.textContent = 'PERFIL DESTINATARIO';
+      nombre.append(subtitulo);
+    }
+    const numero = document.createElement('div');
+    numero.className = 'profile-result-igh';
+    numero.textContent = nfmt(p.igh, 2);
+    const sobreCinco = document.createElement('span');
+    sobreCinco.textContent = ' / 5';
+    numero.append(sobreCinco);
+
+    const nivel = document.createElement('div');
+    nivel.className = 'profile-result-level';
+    nivel.textContent = p.nivelTexto + ' · Nivel ' + p.nivel;
+
+    fila.append(nombre, numero, nivel);
+    contenedor.append(fila);
+  });
 }
+
+$('feedback-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const destino = $('feedback-status');
+  if (!ultimo?.guardado || !ultimo?.feedbackToken || !ultimo?.idEvaluacion) {
+    mensaje('Para registrar el contraste es necesaria la conexión con Google Sheets.', 'warn', destino);
+    return;
+  }
+  const percepciones = [0, 1, 2].map(i => {
+    const v = $('feedback-perfil-' + i).value;
+    return v === '' ? null : Number(v);
+  });
+  if (percepciones.every(v => v === null)) {
+    mensaje('Selecciona al menos un nivel de dificultad percibida.', 'warn', destino);
+    return;
+  }
+  $('guardar-feedback').disabled = true;
+  mensaje('Guardando el contraste...', '', destino);
+  try {
+    await llamarBackend('feedback', {
+      token: ultimo.feedbackToken,
+      idEvaluacion: ultimo.idEvaluacion,
+      percepciones,
+      observaciones: $('feedback-notas').value.trim()
+    });
+    mensaje('Contraste guardado en la misma evaluación.', '', destino);
+  } catch (error) {
+    mensaje('No se pudo registrar el contraste: ' + error.message, 'error', destino);
+  } finally {
+    $('guardar-feedback').disabled = false;
+  }
+});
 
 // Dibuja la tarjeta PNG directamente en Canvas, sin librerías externas.
 function dibujarTarjeta(r) {
@@ -230,7 +326,7 @@ $('descargar').addEventListener('click', () => {
   } catch (error) { mensaje(`No se pudo descargar la tarjeta: ${error.message}`, 'error', rstatus); }
 });
 $('reiniciar').addEventListener('click', () => {
-  form.reset();ultimo=null;$('resultado').hidden=true;
+  form.reset();$('feedback-form').reset();$('guardar-feedback').disabled=true;ultimo=null;$('resultado').hidden=true;
   ['a1','a2','a3'].forEach(id => escribir(`prev-${id}`,'—'));
   mensaje('');mensaje('', '', rstatus);
   window.scrollTo({top:0,behavior:'smooth'});
