@@ -2,17 +2,6 @@
    Estos valores son una copia local: si cambian los parámetros de Sheets,
    actualizar este archivo. Con el backend activado, manda el cálculo del servidor. */
 
-export const CRITERIOS_ESFUERZO = Object.freeze({
-  a1: { etiqueta: 'A1 · Tramo de distancia', opciones: [
-    'Hasta 5 km', 'Más de 5 y hasta 10 km', 'Más de 10 y hasta 15 km',
-    'Más de 15 y hasta 20 km', 'Más de 20 km'
-  ] },
-  a2: { etiqueta: 'A2 · Tramo de desnivel positivo', opciones: [
-    'Hasta 200 m', 'Más de 200 y hasta 500 m', 'Más de 500 y hasta 1.000 m',
-    'Más de 1.000 y hasta 1.500 m', 'Más de 1.500 m'
-  ] }
-});
-
 export const CRITERIOS = Object.freeze({
   b1: { etiqueta: 'B1 · Terreno / firme', opciones: [
     'Pista cómoda', 'Sendero estable', 'Terreno irregular',
@@ -73,12 +62,6 @@ export function esfuerzoAutomatico(distancia, desnivel, duracion) {
   };
 }
 
-export function valorDuracion(horas) {
-  const h = numero(horas);
-  if (!Number.isFinite(h) || h < 0) throw new Error('La duración no es válida.');
-  return h > 8 ? 5 : h >= 6 ? 4 : h >= 4 ? 3 : h >= 2 ? 2 : 1;
-}
-
 export function calcularHera(datos) {
   const ruta = String(datos.ruta ?? '').trim();
   const localizacion = String(datos.localizacion ?? '').trim();
@@ -87,12 +70,7 @@ export function calcularHera(datos) {
     throw new Error('Indica el nombre, la localización y un perfil válido.');
   }
 
-  const a1 = numero(datos.a1), a2 = numero(datos.a2);
-  if (![a1, a2].every(v => Number.isInteger(v) && v >= 1 && v <= 5)) {
-    throw new Error('Selecciona los tramos de distancia y desnivel.');
-  }
-  const duracion = numero(datos.duracion);
-  const esfuerzo = { a1, a2, a3: valorDuracion(duracion) };
+  const esfuerzo = esfuerzoAutomatico(datos.distancia, datos.desnivel, datos.duracion);
   const b = ['b1', 'b2', 'b3'].map(k => numero(datos[k]));
   const c = ['c1', 'c2', 'c3'].map(k => numero(datos[k]));
   if (![...b, ...c].every(v => Number.isInteger(v) && v >= 1 && v <= 5)) {
@@ -119,7 +97,8 @@ export function calcularHera(datos) {
   return {
     ruta, localizacion, perfil,
     email: String(datos.email ?? '').trim(),
-    duracion,
+    distancia: numero(datos.distancia), desnivel: numero(datos.desnivel),
+    duracion: numero(datos.duracion),
     factoresEsfuerzo: esfuerzo, ieSuma, itSuma, irSuma,
     ie, it, ir, igh: ighBruto, nivel,
     ...meta, nivelTexto: meta.texto, riesgo,
