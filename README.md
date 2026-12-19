@@ -5,12 +5,10 @@ Web autónoma y PWA instalable para evaluar rutas mediante el Método HERA.
 ## Qué funciona al subir estos archivos
 
 - Formulario responsive con criterios explicativos B1–B3 y C1–C3.
-- Selección de A1 y A2 por tramos, sin solicitar valores numéricos de distancia y desnivel; A3 automático a partir de duración.
+- Cálculo automático de A1–A3 a partir de distancia, desnivel y duración.
 - Cálculos IE, IT, IR e IGH y nivel según los **valores verificados en la hoja HERA utilizada para el prototipo**.
-- Avisos, riesgo global, tarjeta visible y descarga PNG, sin mostrar distancia ni desnivel.
+- Avisos, riesgo global, tarjeta visible y descarga PNG.
 - Funcionamiento sin infraestructura adicional; la interfaz se puede instalar como aplicación en dispositivos compatibles y parte del contenido funciona sin conexión.
-
-**La versión 1.1 requiere actualizar los archivos Code.gs y Bridge.html del proyecto Google Apps Script y crear una nueva versión de la implementación. Hasta hacerlo, la web desactiva el registro y correo para impedir guardar datos numéricos inventados.**
 
 **No registra datos en Google Sheets ni envía correos en modo autónomo.** Esas acciones solo se activan al configurar y comprobar el backend opcional descrito abajo. Los parámetros locales son una instantánea: si cambian los de Google Sheets, hay que actualizar `hera.js`.
 
@@ -42,8 +40,8 @@ No necesita servidor, npm ni compilación.
 
 ## 3. Cálculo
 
-- A1: selección de tramo de distancia `≤5`→1; `(5,10]`→2; `(10,15]`→3; `(15,20]`→4; `>20`→5 km, sin guardar km exactos.
-- A2: selección de tramo de desnivel `≤200`→1; `(200,500]`→2; `(500,1000]`→3; `(1000,1500]`→4; `>1500`→5 m, sin guardar desnivel exacto.
+- A1: distancia `≤5`→1; `(5,10]`→2; `(10,15]`→3; `(15,20]`→4; `>20`→5 km.
+- A2: desnivel `≤200`→1; `(200,500]`→2; `(500,1000]`→3; `(1000,1500]`→4; `>1500`→5 m.
 - A3: movimiento `<2`→1; `[2,4)`→2; `[4,6)`→3; `[6,8]`→4; `>8`→5 h.
 - Normalización: sumas `≤5, ≤8, ≤11, ≤13, ≥14` generan niveles `1,2,3,4,5`.
 - IT e IR: si cualquier componente vale 4, el índice final es al menos 4; si vale 5, al menos 5.
