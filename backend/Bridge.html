@@ -24,10 +24,14 @@
         const api = google.script.run
           .withSuccessHandler(resultado => devolver(true, resultado))
           .withFailureHandler(error => devolver(false, error.message || String(error)));
-        if (mensaje.accion === 'procesar') {
+        if (mensaje.accion === 'version') {
+          api.obtenerVersionHeraWeb();
+        } else if (mensaje.accion === 'procesar') {
           api.procesarFormularioHera(mensaje.payload);
         } else if (mensaje.accion === 'correo') {
           api.enviarTarjetaHeraWeb(mensaje.payload);
+        } else if (mensaje.accion === 'feedback') {
+          api.guardarFeedbackHeraWeb(mensaje.payload);
         } else {
           devolver(false, 'Acción desconocida.');
         }
