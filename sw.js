@@ -1,4 +1,4 @@
-const VERSION = 'hera-static-v112-sin-selector';
+const VERSION = 'hera-static-v114-sin-extras';
 const ARCHIVOS = ['./','./index.html','./styles.css','./app.js','./hera.js','./config.js','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
