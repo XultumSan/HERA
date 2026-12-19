@@ -7,7 +7,7 @@
   <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=1.1.4">
+  <link rel="stylesheet" href="./styles.css?v=1.1.5">
   <title>HERA · Evaluación de rutas</title>
 </head>
 <body>
@@ -76,10 +76,10 @@
           <div class="criteria-title">Índice de Riesgo / Exposición · IR</div>
           <div id="riesgos" class="criteria-list"></div>
 
-          <div id="email-zone" class="email-zone" hidden>
-            <div class="field"><label for="email">Correo electrónico (opcional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com"></div>
-            <label class="email-check"><input id="enviar-correo" type="checkbox"><span>Enviar también la tarjeta al correo indicado</span></label>
-            <p class="hint">El registro y el envío se realizan mediante Google Apps Script.</p>
+          <div id="email-zone" class="email-zone">
+            <div class="field"><label for="email">Enviar la tarjeta por correo electrónico (opcional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com" disabled></div>
+            <label class="email-check"><input id="enviar-correo" type="checkbox" disabled><span>Enviar la tarjeta PNG al correo indicado al calcular</span></label>
+            <p class="hint" id="email-ayuda" role="status" aria-live="polite">Comprobando la conexión para el envío por correo…</p>
           </div>
           <div class="submit-row">
             <button type="submit" class="button primary" id="submit">Calcular y generar tarjeta <span aria-hidden="true">→</span></button>
@@ -145,7 +145,7 @@
         aviso.className = 'status error';
       }
     });
-    import('./app.js?v=1.1.4').catch(function () {
+    import('./app.js?v=1.1.5').catch(function () {
       const aviso = document.getElementById('status');
       aviso.textContent = 'Error de carga de HERA. Recarga la página para obtener los archivos actualizados.';
       aviso.className = 'status error';
