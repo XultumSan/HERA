@@ -250,67 +250,74 @@ $('feedback-form').addEventListener('submit', async e => {
   }
 });
 
-// Dibuja la tarjeta PNG directamente en Canvas, sin librerías externas.
+// Tarjeta PNG HERA v1.1: tres IGH en una sola evaluación.
 function dibujarTarjeta(r) {
   const canvas = document.createElement('canvas');
-  const W = 1280, H = 880;
+  const W = 1280, H = 1160;
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
-  const colors = {ink:'#192b22',muted:'#738078',dark:'#123a28',bg:'#f3f6f3',white:'#ffffff',line:'#dce4df'};
-  const rect = (x,y,w,h,color) => { c.fillStyle=color;c.fillRect(x,y,w,h); };
-  const txt = (text,x,y,size,color=colors.ink,weight='normal') => {
-    c.font = `${weight} ${size}px system-ui, Arial`;c.fillStyle=color;c.fillText(String(text ?? ''),x,y);
+  if (!c) throw new Error('El navegador no ha podido generar la tarjeta.');
+  const col = { ink:'#19352b', dark:'#215745', muted:'#6f8878', bg:'#f5f9f6', white:'#ffffff', soft:'#e7f2eb' };
+  const rect=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
+  const round=(x,y,w,h,rad,fill)=>{c.beginPath();c.roundRect(x,y,w,h,rad);c.fillStyle=fill;c.fill();};
+  const txt=(value,x,y,size,color=col.ink,weight='normal')=>{
+    c.font=weight+' '+size+'px system-ui, Arial';c.fillStyle=color;c.fillText(String(value??''),x,y);
   };
-  const rounded = (x,y,w,h,rad,color) => {
-    c.beginPath();c.roundRect(x,y,w,h,rad);c.fillStyle=color;c.fill();
-  };
-  function wrap(text,x,y,width,size,color=colors.ink,weight='normal',lineHeight=1.28,maxLines=3) {
-    c.font=`${weight} ${size}px system-ui, Arial`;c.fillStyle=color;
-    const words = String(text ?? '').split(/\s+/);let line='',count=0;
-    for (const word of words) {
-      const tryLine=line?`${line} ${word}`:word;
-      if (c.measureText(tryLine).width>width && line) {
-        c.fillText(line,x,y); y+=size*lineHeight; count++;
-        if(count>=maxLines-1){line=word;break;} line=word;
-      } else line=tryLine;
+  function wrap(value,x,y,width,size,color=col.ink,weight='normal',maxLines=2,lineHeight=1.3) {
+    c.font=weight+' '+size+'px system-ui, Arial';c.fillStyle=color;
+    const words=String(value??'').split(/\s+/),lines=[];let line='';
+    for(const word of words){
+      const candidate=line?line+' '+word:word;
+      if(c.measureText(candidate).width>width&&line){lines.push(line);line=word;}else{line=candidate;}
     }
-    if (line) {while(c.measureText(line).width>width && line.length>1)line=line.slice(0,-2)+'…';c.fillText(line,x,y);}
+    if(line) lines.push(line);
+    for(let i=0;i<Math.min(lines.length,maxLines);i++){
+      let row=lines[i];if(i===maxLines-1&&lines.length>maxLines)row+='…';
+      while(c.measureText(row).width>width&&row.length>1)row=row.slice(0,-2)+'…';
+      c.fillText(row,x,y+i*size*lineHeight);
+    }
   }
+  rect(0,0,W,H,col.white);
+  rect(0,0,W,104,col.dark);
+  txt('HERA',54,72,48,col.white,'800');
+  txt('HERRAMIENTA DE EVALUACIÓN DE RUTAS Y ACTIVIDADES',260,55,18,'#d7e9dd','650');
+  txt('v1.1 BETA',1038,74,19,'#e1f4e4','750');
 
-  rect(0,0,W,H,colors.white);
-  rect(0,0,W,105,colors.dark);
-  txt('HERA',58,73,43,colors.white,'800');
-  txt('HERRAMIENTA DE EVALUACIÓN DE RUTAS Y ACTIVIDADES',245,60,17,'#d7e9dd','600');
-  txt('MÉTODO HERA  ·  RESULTADO',918,78,17,'#d7e9dd','500');
-  txt('RUTA EVALUADA',58,155,15,colors.muted,'700');
-  wrap(r.ruta,58,212,740,42,colors.ink,'800',1.18,2);
-  wrap(r.localizacion,58,300,740,21,colors.muted,'400',1.2,1);
-  rounded(876,140,347,171,20,r.colorSuave||'#fff7da');
-  rect(876,140,11,171,r.colorPrincipal||'#e5b300');
-  txt('NIVEL DE DIFICULTAD',908,182,14,colors.muted,'700');
-  txt(r.nivelTexto,908,240,39,colors.ink,'800');
-  txt(`Nivel ${r.nivel}`,908,281,23,colors.ink,'600');
+  txt('EVALUACIÓN DE RUTA',54,150,15,col.muted,'750');
+  wrap(r.ruta,54,208,840,42,col.ink,'800',2,1.15);
+  wrap(r.localizacion,54,294,840,20,col.muted,'450',1);
+  txt('EVALUADOR: '+(r.evaluador||'No indicado'),54,322,13,col.muted,'500');
 
-  const facts = [
-    ['DISTANCIA',`${nfmt(r.distancia)} km`],
-    ['DESNIVEL +',`${nfmt(r.desnivel,0)} m`],
-    ['DURACIÓN',`${nfmt(r.duracion)} h`],
-    ['ÍNDICE GLOBAL',nfmt(r.igh,2)]
-  ];
-  facts.forEach(([label,value],i)=>{const x=58+i*297;rounded(x,353,270,112,16,colors.bg);txt(label,x+20,389,14,colors.muted,'700');txt(value,x+20,435,31,colors.ink,'800');});
-  [['IE','Esfuerzo',r.ie],['IT','Técnica',r.it],['IR','Exposición',r.ir]].forEach(([key,label,score],i)=>{
-    const x=58+i*400;rounded(x,495,371,109,15,'#f8faf8');
-    c.beginPath();c.arc(x+63,550,33,0,Math.PI*2);c.fillStyle=colors.dark;c.fill();
-    txt(score,x+53,561,30,colors.white,'800');
-    txt(`${key} · ${label}`,x+113,561,25,colors.ink,'700');
+  [['DISTANCIA',nfmt(r.distancia)+' km'],['DESNIVEL POSITIVO',nfmt(r.desnivel,0)+' m'],['DURACIÓN EN MOVIMIENTO',nfmt(r.duracion)+' h']]
+    .forEach(([label,value],i)=>{const x=54+i*396;round(x,348,369,106,14,col.bg);txt(label,x+20,383,13,col.muted,'700');txt(value,x+20,428,32,col.ink,'800');});
+
+  txt('ÍNDICES NORMALIZADOS',54,493,17,col.ink,'800');
+  [['IE','Esfuerzo',r.ie],['IT','Técnica',r.it],['IR','Riesgo / exposición',r.ir]]
+    .forEach(([sigla,label,value],i)=>{const x=54+i*396;round(x,512,369,88,13,'#ecf5ee');txt(sigla,x+21,551,20,'#53836a','800');txt(label,x+81,550,18,col.ink,'600');txt(String(value)+'/5',x+275,558,28,col.dark,'800');});
+
+  txt('ÍNDICE GLOBAL HERA POR PERFIL',54,649,20,col.ink,'800');
+  txt('Una única evaluación · Tres resultados independientes',54,672,14,col.muted,'500');
+  (r.resultadosPerfiles||[]).forEach((p,i)=>{
+    const x=54,y=698+i*91,width=1172,height=81,destacado=Boolean(p.destacado);
+    round(x,y,width,height,13,destacado?'#ecf7ee':'#f6faf7');
+    if(destacado)rect(x,y,7,height,'#40835e');
+    txt(p.perfil,x+26,y+35,23,col.ink,'750');
+    if(destacado)txt('PERFIL DESTINATARIO',x+26,y+60,11,'#417c5d','800');
+    txt(nfmt(p.igh,2),x+582,y+51,36,col.dark,'800');
+    txt('/5',x+680,y+51,20,col.muted,'600');
+    round(x+833,y+19,312,44,10,p.colorSuave||col.soft);
+    rect(x+833,y+19,7,44,p.colorPrincipal||col.dark);
+    txt('Nivel '+p.nivel+' · '+p.nivelTexto,x+856,y+47,20,col.ink,'750');
   });
-  rounded(58,630,558,87,14,colors.bg);rounded(638,630,585,87,14,colors.bg);
-  txt('PERFIL',77,663,14,colors.muted,'700');txt(r.perfil,77,696,23,colors.ink,'700');
-  txt('RIESGO',659,663,14,colors.muted,'700');txt(r.riesgo,659,696,23,colors.ink,'700');
-  rounded(58,738,1165,73,14,colors.bg);
-  txt('AVISOS PRINCIPALES',76,764,13,colors.muted,'700');
-  wrap(r.avisos?.length?r.avisos.join(' · '):'Sin avisos activados',76,793,1110,18,colors.ink,'600',1.1,1);
-  wrap(r.textos?.avisoLegal||'',58,841,1160,13,colors.muted,'400',1.2,2);
+
+  round(54,994,556,91,13,col.bg);round(628,994,598,91,13,col.bg);
+  txt('RIESGO DEL RECORRIDO',74,1023,12,col.muted,'800');
+  wrap(r.riesgo,74,1056,510,22,col.ink,'750',1);
+  txt('AVISOS TÉCNICOS Y DE EXPOSICIÓN',648,1023,12,col.muted,'800');
+  wrap(r.avisos?.length?r.avisos.join(' · '):'Sin avisos activados',648,1053,553,16,col.ink,'600',2);
+  txt('HERA v1.1 Beta · Método en fase de validación. Evaluación orientativa, no certifica la seguridad de la ruta.',54,1116,13,col.muted,'500');
+  txt('Powered by Bull Timing',54,1142,14,col.dark,'750');
+  txt('zenodo.org/records/18054228',978,1142,13,col.muted,'550');
   return canvas;
 }
 
