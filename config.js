@@ -1,4 +1,4 @@
 // Configuración pública (no contiene contraseñas ni claves privadas).
-// Para activar registro y correo: despliega backend/ en Google Apps Script
-// y copia aquí la URL terminada en /exec. Déjala vacía para modo autónomo.
-export const APPS_SCRIPT_URL = '';
+// Conector a Google Apps Script para registrar evaluaciones HERA en Google Sheets
+// y enviar opcionalmente la tarjeta de resultados por correo electrónico.
+export const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxqJSRbMqIqPbMuicIhFC6sPIzu5EPX3rhMjQwX6fKtZKJo_WGZEF3pgB0qBLIWhUoesw/exec';
