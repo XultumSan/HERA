@@ -5,6 +5,42 @@ const HERA_WEB_CONFIG = {
   PARAMETROS: 'Parámetros HERA'
 };
 
+
+const HERA_V11_PERFILES = ['Ocasional / familiar', 'Habitual', 'Deportivo / avanzado'];
+const HERA_V11_VERSION = 'HERA v1.1 Beta';
+// Nuevas columnas AK:BE. Las antiguas A:AJ no se alteran y sus filas se conservan.
+const HERA_V11_CABECERAS = [
+  'Versión del algoritmo',
+  'ID evaluación',
+  'Evaluador (nombre o alias)',
+  'Perfil destinatario opcional',
+  'IGH ocasional/familiar', 'Nivel ocasional/familiar', 'Texto nivel ocasional/familiar',
+  'IGH habitual', 'Nivel habitual', 'Texto nivel habitual',
+  'IGH deportivo/avanzado', 'Nivel deportivo/avanzado', 'Texto nivel deportivo/avanzado',
+  'Percepción ocasional/familiar', 'Percepción habitual', 'Percepción deportivo/avanzado',
+  'Observaciones feedback', 'Fecha feedback',
+  'Diferencia nivel ocasional/familiar', 'Diferencia nivel habitual', 'Diferencia nivel deportivo/avanzado'
+];
+
+// Identifica versiones compatibles antes de habilitar el registro en GitHub Pages.
+function obtenerVersionHeraWeb() {
+  return { schema: 11, versionAlgoritmo: HERA_V11_VERSION };
+}
+
+function heraWebGarantizarCabecerasV11_(hoja) {
+  const inicio = 37;
+  const ultima = inicio + HERA_V11_CABECERAS.length - 1;
+  const maxColumnas = hoja.getMaxColumns();
+  if (maxColumnas < ultima) hoja.insertColumnsAfter(maxColumnas, ultima - maxColumnas);
+  const celdas = hoja.getRange(1, inicio, 1, HERA_V11_CABECERAS.length).getValues()[0];
+  HERA_V11_CABECERAS.forEach(function(texto, i) {
+    if (celdas[i] && String(celdas[i]).trim() !== texto) {
+      throw new Error('La columna ' + (inicio + i) + ' ya tiene un encabezado distinto. No se modificarán datos existentes.');
+    }
+  });
+  hoja.getRange(1, inicio, 1, HERA_V11_CABECERAS.length).setValues([HERA_V11_CABECERAS]);
+}
+
 function heraWebSpreadsheet_() {
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if (!id) throw new Error('Falta configurar SPREADSHEET_ID.');
@@ -32,14 +68,15 @@ function doGet(e) {
 /** Guarda la evaluación, calcula el resultado y devuelve los datos de la tarjeta. */
 function procesarFormularioHera(datos) {
   heraWebValidarDatos_(datos);
-
   const ss = heraWebSpreadsheet_();
   const hoja = ss.getSheetByName(HERA_WEB_CONFIG.RESPUESTAS);
   if (!hoja) throw new Error('No se encuentra la hoja de respuestas.');
 
   const parametros = heraWebLeerParametros_(ss);
   const resultado = heraWebCalcular_(datos, parametros);
-
+  const seleccionado = resultado.resultadosPerfiles.filter(function(p) { return p.destacado; })[0] || null;
+  const idEvaluacion = Utilities.getUuid();
+  const perfilDestinatario = heraWebTexto_(datos.perfilDestinatario);
   const fila = [
     new Date(),
     heraWebTextoSeguro_(datos.email),
@@ -52,53 +89,71 @@ function procesarFormularioHera(datos) {
     resultado.factoresEsfuerzo.a2,
     resultado.factoresEsfuerzo.a3,
     resultado.ieSuma,
-    heraWebFactor_(datos.b1),
-    heraWebFactor_(datos.b2),
-    heraWebFactor_(datos.b3),
+    heraWebFactor_(datos.b1), heraWebFactor_(datos.b2), heraWebFactor_(datos.b3),
     resultado.itSuma,
-    heraWebFactor_(datos.c1),
-    heraWebFactor_(datos.c2),
-    heraWebFactor_(datos.c3),
+    heraWebFactor_(datos.c1), heraWebFactor_(datos.c2), heraWebFactor_(datos.c3),
     resultado.irSuma,
-    heraWebTexto_(datos.perfil),
-    resultado.ie,
-    resultado.it,
-    resultado.ir,
-    resultado.igh,
-    resultado.nivel,
-    resultado.nivelTexto,
+    heraWebTextoSeguro_(perfilDestinatario), // columna T (antigua): opcional
+    resultado.ie, resultado.it, resultado.ir,
+    seleccionado ? seleccionado.igh : '',
+    seleccionado ? seleccionado.nivel : '',
+    seleccionado ? seleccionado.nivelTexto : '',
     resultado.frase,
     resultado.avisos.join(', '),
     resultado.riesgo,
     heraWebNumero_(datos.distancia),
     heraWebNumero_(datos.desnivel),
     heraWebNumero_(datos.duracion),
-    resultado.nivelTexto,
-    resultado.colorPrincipal,
-    resultado.colorSuave,
-    ''
+    seleccionado ? seleccionado.nivelTexto : '',
+    seleccionado ? seleccionado.colorPrincipal : '',
+    seleccionado ? seleccionado.colorSuave : '',
+    '',
+    // Nuevos datos HERA v1.1 Beta: tres resultados en una sola fila.
+    HERA_V11_VERSION,
+    idEvaluacion,
+    heraWebTextoSeguro_(datos.evaluador),
+    heraWebTextoSeguro_(perfilDestinatario)
   ];
+  resultado.resultadosPerfiles.forEach(function(p) {
+    fila.push(p.igh, p.nivel, p.nivelTexto);
+  });
+  // Reserva para contraste de validación AX:BE.
+  for (let i = 0; i < 8; i++) fila.push('');
+  if (fila.length !== 36 + HERA_V11_CABECERAS.length) {
+    throw new Error('Error interno en la estructura de datos HERA v1.1.');
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    heraWebGarantizarCabecerasV11_(hoja);
     hoja.appendRow(fila);
     resultado.fila = hoja.getLastRow();
   } finally {
     lock.releaseLock();
   }
-  // Permiso de envío de un solo uso, válido durante 10 minutos.
-  const token = Utilities.getUuid();
-  CacheService.getScriptCache().put('hera-send-' + token, String(resultado.fila), 600);
-  resultado.token = token;
+
+  const tokenCorreo = Utilities.getUuid();
+  const tokenFeedback = Utilities.getUuid();
+  const cache = CacheService.getScriptCache();
+  cache.put('hera-send-' + tokenCorreo, String(resultado.fila), 600);
+  cache.put('hera-feedback-' + tokenFeedback, JSON.stringify({
+    fila: resultado.fila, idEvaluacion: idEvaluacion
+  }), 21600);
+
+  resultado.token = tokenCorreo;
+  resultado.feedbackToken = tokenFeedback;
+  resultado.idEvaluacion = idEvaluacion;
+  resultado.versionAlgoritmo = HERA_V11_VERSION;
   resultado.ruta = heraWebTexto_(datos.ruta);
   resultado.localizacion = heraWebTexto_(datos.localizacion);
-  resultado.perfil = heraWebTexto_(datos.perfil);
+  resultado.evaluador = heraWebTexto_(datos.evaluador);
+  resultado.perfilDestinatario = perfilDestinatario;
+  resultado.perfil = perfilDestinatario;
   resultado.email = heraWebTexto_(datos.email);
   resultado.distancia = heraWebNumero_(datos.distancia);
   resultado.desnivel = heraWebNumero_(datos.desnivel);
   resultado.duracion = heraWebNumero_(datos.duracion);
-
   return resultado;
 }
 
@@ -151,60 +206,77 @@ function heraWebCalcular_(datos, p) {
   );
   const tecnico = [heraWebFactor_(datos.b1), heraWebFactor_(datos.b2), heraWebFactor_(datos.b3)];
   const riesgoFactores = [heraWebFactor_(datos.c1), heraWebFactor_(datos.c2), heraWebFactor_(datos.c3)];
-
   const ieSuma = heraWebSuma_(esfuerzo);
   const itSuma = heraWebSuma_(tecnico);
   const irSuma = heraWebSuma_(riesgoFactores);
-
   const ie = heraWebNormalizar_(ieSuma, p.normalizacion);
-  const it = Math.max(
-    heraWebNormalizar_(itSuma, p.normalizacion),
-    heraWebArrastre_(Math.max.apply(null, tecnico), p)
-  );
-  const ir = Math.max(
-    heraWebNormalizar_(irSuma, p.normalizacion),
-    heraWebArrastre_(Math.max.apply(null, riesgoFactores), p)
-  );
+  const it = Math.max(heraWebNormalizar_(itSuma, p.normalizacion),
+    heraWebArrastre_(Math.max.apply(null, tecnico), p));
+  const ir = Math.max(heraWebNormalizar_(irSuma, p.normalizacion),
+    heraWebArrastre_(Math.max.apply(null, riesgoFactores), p));
 
-  const perfil = heraWebTexto_(datos.perfil);
-  const pesos = p.pesos[perfil];
-  if (!pesos) throw new Error('El perfil seleccionado no está configurado.');
+  // Detiene el cálculo si alguien cambia los límites de la metodología
+  // sin actualizar/validar formalmente esta versión.
+  const umbrales = [2, 3, 3.5, 4.3];
+  if (p.umbralesIgh.length !== 4 || p.umbralesIgh.some(function(v, i) {
+    return Math.abs(v - umbrales[i]) > 0.0000001;
+  })) throw new Error('Los umbrales IGH de la hoja han cambiado. Requieren revisión metodológica.');
+  const perfilDestinatario = heraWebTexto_(datos.perfilDestinatario);
+  const pesosEsperados = [
+    [30, 20, 50], [35, 30, 35], [40, 40, 20]
+  ];
+  const resultadosPerfiles = HERA_V11_PERFILES.map(function(perfil, i) {
+    const pesos = p.pesos[perfil];
+    if (!pesos) throw new Error('No existe configuración de pesos para ' + perfil);
+    const porcentajes = [
+      Math.round(pesos.ie * 100), Math.round(pesos.it * 100), Math.round(pesos.ir * 100)
+    ];
+    if (porcentajes.some(function(v, j) { return v !== pesosEsperados[i][j]; })) {
+      throw new Error('Las ponderaciones de ' + perfil + ' no coinciden con HERA v1.1.');
+    }
+    const centesimas = ie * porcentajes[0] + it * porcentajes[1] + ir * porcentajes[2];
+    const igh = centesimas / 100;
+    const nivel = heraWebNivelIgh_(igh, p.umbralesIgh);
+    const info = p.niveles[nivel - 1];
+    return {
+      perfil: perfil,
+      igh: igh,
+      nivel: nivel,
+      nivelTexto: info.texto,
+      colorPrincipal: info.colorPrincipal,
+      colorSuave: info.colorSuave,
+      destacado: Boolean(perfilDestinatario && perfil === perfilDestinatario)
+    };
+  });
 
-  const igh = heraWebRedondear_(ie * pesos.ie + it * pesos.it + ir * pesos.ir, 2);
-  const nivel = heraWebNivelIgh_(igh, p.umbralesIgh);
-  const nivelInfo = p.niveles[nivel - 1];
-
+  const seleccionado = resultadosPerfiles.filter(function(resultado) {
+    return resultado.destacado;
+  })[0] || null;
   const valoresAvisos = tecnico.concat(riesgoFactores);
   const avisos = p.avisos
     .filter(function(aviso, indice) { return valoresAvisos[indice] >= aviso.umbral; })
     .map(function(aviso) { return aviso.texto; });
-
   const maxFactor = Math.max.apply(null, valoresAvisos);
   let riesgo = p.riesgo.bajo.texto;
   if (maxFactor >= p.riesgo.alto.umbral) riesgo = p.riesgo.alto.texto;
   else if (maxFactor >= p.riesgo.medio.umbral) riesgo = p.riesgo.medio.texto;
-
   return {
-    ieSuma: ieSuma,
-    itSuma: itSuma,
-    irSuma: irSuma,
-    ie: ie,
-    it: it,
-    ir: ir,
-    igh: igh,
-    nivel: nivel,
-    nivelTexto: nivelInfo.texto,
-    colorPrincipal: nivelInfo.colorPrincipal,
-    colorSuave: nivelInfo.colorSuave,
-    frase: 'Dificultad estimada: ' + nivelInfo.texto + ' (Nivel ' + nivel + ') para un perfil: ' + perfil,
-    avisos: avisos,
-    riesgo: riesgo,
-    textos: p.textos,
-    factoresEsfuerzo: {
-      a1: esfuerzo[0],
-      a2: esfuerzo[1],
-      a3: esfuerzo[2]
-    }
+    ieSuma: ieSuma, itSuma: itSuma, irSuma: irSuma,
+    ie: ie, it: it, ir: ir,
+    // Referencia del perfil opcional para columnas antiguas.
+    igh: seleccionado ? seleccionado.igh : null,
+    nivel: seleccionado ? seleccionado.nivel : null,
+    nivelTexto: seleccionado ? seleccionado.nivelTexto : '',
+    colorPrincipal: seleccionado ? seleccionado.colorPrincipal : '',
+    colorSuave: seleccionado ? seleccionado.colorSuave : '',
+    perfilDestinatario: perfilDestinatario,
+    resultadosPerfiles: resultadosPerfiles,
+    versionAlgoritmo: HERA_V11_VERSION,
+    frase: seleccionado
+      ? 'Perfil destinatario: ' + seleccionado.perfil + ' · IGH ' + seleccionado.igh.toFixed(2) + ' · Nivel ' + seleccionado.nivel
+      : 'Comparativa de los tres perfiles de usuario.',
+    avisos: avisos, riesgo: riesgo, textos: p.textos,
+    factoresEsfuerzo: { a1: esfuerzo[0], a2: esfuerzo[1], a3: esfuerzo[2] }
   };
 }
 
@@ -307,17 +379,18 @@ function heraWebArrastre_(maximo, p) {
 
 function heraWebValidarDatos_(datos) {
   if (!datos) throw new Error('No se han recibido datos.');
-  ['ruta', 'localizacion', 'perfil'].forEach(function(campo) {
+  ['ruta', 'localizacion'].forEach(function(campo) {
     if (!heraWebTexto_(datos[campo])) throw new Error('Falta el campo: ' + campo + '.');
     if (heraWebTexto_(datos[campo]).length > 160) throw new Error('Texto demasiado largo: ' + campo + '.');
   });
+  if (heraWebTexto_(datos.evaluador).length > 100) throw new Error('El alias del evaluador es demasiado largo.');
+  const perfil = heraWebTexto_(datos.perfilDestinatario);
+  if (perfil && HERA_V11_PERFILES.indexOf(perfil) < 0) throw new Error('Perfil destinatario no válido.');
   ['distancia', 'desnivel', 'duracion'].forEach(function(campo) {
     const valor = Number(datos[campo]);
     if (!Number.isFinite(valor) || valor < 0) throw new Error('El campo ' + campo + ' no es válido.');
   });
-  ['b1','b2','b3','c1','c2','c3'].forEach(function(campo) {
-    heraWebFactor_(datos[campo]);
-  });
+  ['b1','b2','b3','c1','c2','c3'].forEach(function(campo) { heraWebFactor_(datos[campo]); });
   if (datos.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(datos.email))) {
     throw new Error('El correo electrónico no es válido.');
   }
