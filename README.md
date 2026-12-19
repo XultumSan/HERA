@@ -1,57 +1,76 @@
-# HERA · Aplicación web para GitHub Pages
+# HERA · v1.1 Beta
 
-Web autónoma y PWA instalable para evaluar rutas mediante el Método HERA.
+Herramienta de Evaluación de Rutas y Actividades — aplicación web gratuita, sin necesidad de crear una cuenta. El método está **en fase de validación** y sus resultados son orientativos: **no constituyen una certificación de seguridad**.
 
-## Qué funciona al subir estos archivos
+Aplicación: https://xultumsan.github.io/HERA/
 
-- Formulario responsive con criterios explicativos B1–B3 y C1–C3.
-- Cálculo automático de A1–A3 a partir de distancia, desnivel y duración.
-- Cálculos IE, IT, IR e IGH y nivel según los **valores verificados en la hoja HERA utilizada para el prototipo**.
-- Avisos, riesgo global, tarjeta visible y descarga PNG.
-- Funcionamiento sin infraestructura adicional; la interfaz se puede instalar como aplicación en dispositivos compatibles y parte del contenido funciona sin conexión.
+Publicación del método: https://zenodo.org/records/18054228
 
-**No registra datos en Google Sheets ni envía correos en modo autónomo.** Esas acciones solo se activan al configurar y comprobar el backend opcional descrito abajo. Los parámetros locales son una instantánea: si cambian los de Google Sheets, hay que actualizar `hera.js`.
+**Powered by Bull Timing**
 
-## 1. Publicar en GitHub Pages
+## Novedades metodológicas en v1.1 Beta
 
-1. Crea un repositorio nuevo, por ejemplo `hera`, en GitHub.
-2. **Descomprime el ZIP** y sube el contenido de esta carpeta **a la raíz** del repositorio (no subas solamente el ZIP).
-3. En **Settings → Pages → Build and deployment**, elige **Deploy from a branch**.
-4. Selecciona la rama `main`, directorio `/(root)` y guarda.
-5. Tu URL tendrá la forma `https://TUUSUARIO.github.io/hera/` (si el repositorio se llama `hera`).
+Una sola evaluación de los **nueve factores** produce **tres resultados** según el perfil de usuario. Ya no hay perfil obligatorio. Se puede seleccionar un **perfil destinatario opcional**, que se destaca sin ocultar los demás.
 
-No necesita servidor, npm ni compilación.
+El cálculo de IE, IT e IR, su normalización y el arrastre de factores críticos se realizan una sola vez. Las ponderaciones existentes se conservan:
 
-## 2. Activar registro en Google Sheets y envío por correo (OPCIONAL, BETA)
+| Perfil | IE | IT | IR |
+| --- | ---: | ---: | ---: |
+| Ocasional / familiar | 30 % | 20 % | 50 % |
+| Habitual | 35 % | 30 % | 35 % |
+| Deportivo / avanzado | 40 % | 40 % | 20 % |
 
-**Haz primero una prueba privada.** El conector utiliza HTML Service + `google.script.run` dentro de un iframe y se comunica con la web mediante un canal `postMessage`/`MessageChannel`. Evita depender de respuestas de `fetch` hacia Google Apps Script, que pueden ser bloqueadas por CORS.
+Se mantiene el nivel por IGH: < 2 (nivel 1), de 2 a < 3 (nivel 2), de 3 a < 3,5 (nivel 3), de 3,5 a < 4,3 (nivel 4) y desde 4,3 (nivel 5). **No se han cambiado los umbrales**: son contiguos, sin huecos. Se opera en centésimas enteras para evitar diferencias por redondeo entre los tres perfiles.
 
-1. En [script.google.com](https://script.google.com/) crea un **proyecto nuevo** (no borres ni modifiques los scripts que ya utiliza el sistema actual).
-2. Crea un archivo `Code.gs` con el contenido de `backend/Code.gs` y un archivo HTML llamado **`Bridge`** con el contenido de `backend/Bridge.html`.
-3. Ve a **Configuración del proyecto → Propiedades de secuencia de comandos**, y añade estas dos propiedades:
-   - `SPREADSHEET_ID`: ID de la hoja «Método HERA (respuestas)», obtenido de su URL de Google Sheets.
-   - `PARENT_ORIGIN`: origen exacto de GitHub Pages, por ejemplo `https://TUUSUARIO.github.io` **sin `/hera` ni barra final**.
-4. Despliega como **Aplicación web**, ejecutada como **tú**. Para una prueba privada puedes limitar el acceso; para usuarios anónimos necesitarías habilitar el acceso correspondiente después de revisar seguridad, privacidad y cuotas.
-5. Copia la URL de implementación acabada en `/exec` y pégala entre comillas en la variable `APPS_SCRIPT_URL` de `config.js` del repositorio.
-6. Guarda los cambios en GitHub y actualiza la web. Cuando el conector haya establecido el canal aparecerá el mensaje **Conectado a Google Sheets** y el campo de correo opcional.
-7. Introduce una ruta de prueba y revisa que aparezca **registrada** en la hoja. Si marcas el envío, comprueba el correo y la columna «Enviado tarjeta».
+A1, A2 y A3 siguen determinados por distancia, desnivel positivo y duración. B1–B3 y C1–C3 mantienen los criterios originales.
 
-**Importante:** La integración opcional requiere una prueba real de extremo a extremo desde tu cuenta de Google; no ha sido posible probar aquí permisos, comportamiento de terceros en el navegador ni las cuotas de Apps Script. Nunca publiques claves API, contraseñas ni tokens. Para uso público, añade protección frente a abuso, política de privacidad y controles de datos personales. Un repositorio público hace visibles los códigos fuente y `config.js`.
+## Pantalla y descarga
 
-## 3. Cálculo
+- Muestra siempre los tres IGH y sus niveles, con destaque visual para el perfil destinatario si se indica.
+- Conserva IE, IT, IR, avisos técnicos y de exposición, riesgo y datos básicos de la ruta.
+- La tarjeta descargable en PNG refleja los tres perfiles.
+- El contraste opcional permite indicar la **dificultad percibida (1–5)** para cada perfil y añadir observaciones; puede valorarse uno, dos o los tres.
 
-- A1: distancia `≤5`→1; `(5,10]`→2; `(10,15]`→3; `(15,20]`→4; `>20`→5 km.
-- A2: desnivel `≤200`→1; `(200,500]`→2; `(500,1000]`→3; `(1000,1500]`→4; `>1500`→5 m.
-- A3: movimiento `<2`→1; `[2,4)`→2; `[4,6)`→3; `[6,8]`→4; `>8`→5 h.
-- Normalización: sumas `≤5, ≤8, ≤11, ≤13, ≥14` generan niveles `1,2,3,4,5`.
-- IT e IR: si cualquier componente vale 4, el índice final es al menos 4; si vale 5, al menos 5.
-- Pesos por perfil: Ocasional/Familiar (30/20/50%), Habitual (35/30/35%), Deportivo/Avanzado (40/40/20%).
-- Nivel global: IGH `<2`→1, `<3`→2, `<3.5`→3, `<4.3`→4; resto→5.
+## Registro en Google Sheets: compatibilidad
 
-Los criterios descriptivos B1–B3 y C1–C3 se han copiado de las capturas aportadas por el usuario. En la tabla original de A3, exactamente 8 h corresponde a valor 4.
+La hoja histórica **Respuestas de formulario 1** conserva intactas las columnas **A:AJ** de versiones anteriores. El nuevo backend, al guardar la primera evaluación v1.1, añade únicamente las columnas **AK:BE**. **No modifica las filas históricas.**
 
-## 4. Pruebas
+- AK:AN: versión del algoritmo, ID de evaluación, evaluador/alias y perfil destinatario opcional.
+- AO:AW: IGH, nivel numérico y texto del nivel para **cada uno de los tres perfiles**.
+- AX:BE: tres niveles percibidos opcionales, observaciones, fecha de feedback y tres diferencias entre nivel percibido y calculado.
 
-Si tienes Node.js: `npm test`. No hay dependencias externas.
+Los factores originales A1–C3 y los índices IE/IT/IR siguen en las posiciones históricas. Solo se inserta **una fila por envío de evaluación**, no tres. El feedback posterior actualiza esa misma fila mediante su identificador.
 
-En modo autónomo no se guardan ni se transmiten los datos del formulario.
+En las columnas históricas que antes mostraban un IGH único, solo aparece el resultado del perfil destinatario **cuando se selecciona**; en caso contrario se dejan en blanco para evitar atribuir un perfil inexistente.
+
+El evaluador puede usar un nombre o alias opcional. Se genera un ID único para cada evaluación. No se requiere registro de usuario.
+
+## Actualización del conector de Google Apps Script (OBLIGATORIA)
+
+**Importante: publicar el frontend de v1.1 no actualiza automáticamente el Apps Script desplegado en Google.** Hasta actualizar el servidor, la web se mantiene en modo autónomo para evitar enviar datos incompatibles.
+
+1. Abre tu proyecto de Apps Script **HERA API**.
+2. Sustituye todo el contenido de **Code.gs** por el de [backend/Code.gs](backend/Code.gs).
+3. Sustituye todo el contenido de **Bridge.html** por el de [backend/Bridge.html](backend/Bridge.html).
+4. Conserva las propiedades de secuencia de comandos:
+   - **SPREADSHEET_ID**: ID de la hoja de HERA.
+   - **PARENT_ORIGIN**: https://xultumsan.github.io
+5. Guarda. Ve a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión → Implementar**. Esto mantiene la URL de /exec actual.
+6. Comprueba en la web que aparece «Conectado a Google Sheets · HERA v1.1 Beta».
+7. Haz una evaluación de prueba, comprueba los nueve factores, tres IGH y tres niveles en **la misma fila**, y registra un contraste. Comprueba también el correo, si se habilita.
+
+La web comprueba la versión del puente antes de permitir registro y envío; si detecta una versión antigua, funciona únicamente en modo autónomo.
+
+## Uso público, privacidad y límites
+
+No hay pago ni alta de usuario para realizar cálculos o descargar la tarjeta. El modo autónomo no transmite los datos del formulario al servidor.
+
+El registro de evaluaciones y el correo dependen del servicio Apps Script. Antes de abrirlo a visitas anónimas deben verificarse la protección frente a automatizaciones abusivas, las cuotas de Google, la base jurídica y la información de privacidad para datos personales (alias y correo, si se facilitan). **No pases la configuración de «Solo yo» a acceso público sin esta revisión.**
+
+Los valores guardados permiten contrastar los resultados con la dificultad percibida durante la validación del método, no certificar la seguridad de actividades.
+
+## Comprobaciones
+
+Ejecutar **npm test** desde una copia local con Node.js; los casos incluyen los extremos de esfuerzo, el cálculo de los tres perfiles y 125 combinaciones posibles de IE, IT e IR.
+
+Para cambios metodológicos futuros, no modificar los límites de niveles ni las ponderaciones sin una revisión y aprobación explícitas.
