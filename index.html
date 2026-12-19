@@ -7,7 +7,7 @@
   <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=1.1.2">
   <title>HERA · Evaluación de rutas</title>
 </head>
 <body>
@@ -76,14 +76,6 @@
           <div class="criteria-title">Índice de Riesgo / Exposición · IR</div>
           <div id="riesgos" class="criteria-list"></div>
 
-          <div class="section-heading second"><span class="number">03</span><div><h2>Perfil destinatario <span class="optional-heading">(opcional)</span></h2><p>Se calcularán siempre los tres perfiles. Puedes destacar el perfil para el que está prevista la actividad.</p></div></div>
-          <div class="field destination-field">
-            <label for="perfil-destinatario">Destinatarios de la ruta</label>
-            <select id="perfil-destinatario" name="perfilDestinatario">
-              <option value="">Sin perfil prioritario — mostrar los tres por igual</option>
-            </select>
-          </div>
-
           <div id="email-zone" class="email-zone" hidden>
             <div class="field"><label for="email">Correo electrónico (opcional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com"></div>
             <label class="email-check"><input id="enviar-correo" type="checkbox"><span>Enviar también la tarjeta al correo indicado</span></label>
@@ -114,7 +106,7 @@
             <p class="comparison-caption">Tres resultados a partir de los mismos nueve factores.</p>
             <div id="r-perfiles" class="profile-results"></div>
           </section>
-          <div class="card-secondary"><div><small>PERFIL DESTINATARIO</small><strong id="r-perfil"></strong></div><div><small>RIESGO</small><strong id="r-riesgo"></strong></div></div>
+          <div class="card-secondary"><div><small>RIESGO DEL RECORRIDO</small><strong id="r-riesgo"></strong></div></div>
           <div class="card-alerts"><small>AVISOS PRINCIPALES</small><strong id="r-avisos"></strong></div>
           <p class="card-disclaimer" id="r-legal"></p>
           <p class="validation-caption">Método en fase de validación. Esta evaluación no certifica la seguridad de la ruta.</p>
@@ -152,6 +144,23 @@
 
     <footer><div class="footer-left"><strong>HERA</strong><span>HERA v1.1 <b>Beta</b> · Método en fase de validación · No certifica la seguridad de la ruta</span></div><a href="https://zenodo.org/records/18054228" target="_blank" rel="noopener noreferrer">Publicación en Zenodo <span aria-hidden="true">↗</span></a><span class="powered-by">Powered by <strong>Bull Timing</strong></span></footer>
   </div>
-  <script type="module" src="./app.js"></script>
+  <script>
+    // Este manejador impide que un fallo de carga de JavaScript
+    // provoque el envío HTML tradicional y la pérdida del formulario.
+    window.HERA_INTERFAZ_INICIADA = false;
+    document.getElementById('hera-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!window.HERA_INTERFAZ_INICIADA) {
+        const aviso = document.getElementById('status');
+        aviso.textContent = 'No se ha podido iniciar el cálculo. Actualiza la página para cargar la versión actual de HERA.';
+        aviso.className = 'status error';
+      }
+    });
+    import('./app.js?v=1.1.2').catch(function () {
+      const aviso = document.getElementById('status');
+      aviso.textContent = 'Error de carga de HERA. Recarga la página para obtener los archivos actualizados.';
+      aviso.className = 'status error';
+    });
+  </script>
 </body>
 </html>
