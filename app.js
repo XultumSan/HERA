@@ -288,7 +288,7 @@ function dibujarTarjeta(r) {
   wrap(r.localizacion,54,294,840,20,col.muted,'450',1);
   txt('EVALUADOR: '+(r.evaluador||'No indicado'),54,322,13,col.muted,'500');
 
-  [['DISTANCIA',nfmt(r.distancia)+' km'],['DESNIVEL POSITIVO',nfmt(r.desnivel,0)+' m'],['DURACIÓN EN MOVIMIENTO',nfmt(r.duracion)+' h']]
+  [['DISTANCIA',nfmt(r.distancia)+' km'],['DESNIVEL POSITIVO ACUMULADO',nfmt(r.desnivel,0)+' m'],['DURACIÓN EN MOVIMIENTO',nfmt(r.duracion)+' h']]
     .forEach(([label,value],i)=>{const x=54+i*396;round(x,348,369,106,14,col.bg);txt(label,x+20,383,13,col.muted,'700');txt(value,x+20,428,32,col.ink,'800');});
 
   txt('ÍNDICES NORMALIZADOS',54,493,17,col.ink,'800');
