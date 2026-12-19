@@ -15,7 +15,7 @@
     <header class="top">
       <div class="brand-mark" aria-hidden="true">H</div>
       <div class="brand-line"><strong>HERA</strong><span>Herramienta de Evaluación de Rutas y Actividades</span></div>
-      <span class="version">BETA · v1.1</span>
+      <span class="version">BETA · v1.0</span>
     </header>
 
     <section class="intro">
@@ -39,16 +39,16 @@
             <div class="field"><label for="ruta">Nombre de la ruta</label><input id="ruta" name="ruta" maxlength="120" placeholder="Ej. Circular de Valsequillo" required></div>
             <div class="field"><label for="localizacion">Localización</label><input id="localizacion" name="localizacion" maxlength="160" placeholder="Municipio, isla o enlace" required></div>
           </div>
-          <div class="fields duration-only">
+          <div class="fields three">
+            <div class="field"><label for="distancia">Distancia <span>km</span></label><input id="distancia" name="distancia" type="number" min="0" max="1000" step="0.01" placeholder="0,00" required></div>
+            <div class="field"><label for="desnivel">Desnivel positivo <span>m</span></label><input id="desnivel" name="desnivel" type="number" min="0" max="20000" step="1" placeholder="0" required></div>
             <div class="field"><label for="duracion">Duración en movimiento <span>h</span></label><input id="duracion" name="duracion" type="number" min="0" max="200" step="0.01" placeholder="0,00" required></div>
           </div>
-          <div class="effort-box"><div class="effort-header"><strong>Índice de Esfuerzo · IE</strong><span>A1 y A2 por tramos; A3 automático</span></div>
-            <div class="effort-select-grid">
-              <div class="field"><label for="a1">A1 · Tramo de distancia</label><select id="a1" name="a1" required></select></div>
-              <div class="field"><label for="a2">A2 · Tramo de desnivel positivo</label><select id="a2" name="a2" required></select></div>
-            </div>
-            <div class="effort-grid effort-grid-single">
-              <div><small>A3 · Duración en movimiento</small><strong id="prev-a3">—</strong></div>
+          <div class="effort-box"><div class="effort-header"><strong>Índice de Esfuerzo · IE</strong><span>Calculado automáticamente</span></div>
+            <div class="effort-grid">
+              <div><small>A1 · Distancia</small><strong id="prev-a1">—</strong></div>
+              <div><small>A2 · Desnivel</small><strong id="prev-a2">—</strong></div>
+              <div><small>A3 · Duración</small><strong id="prev-a3">—</strong></div>
             </div>
           </div>
 
@@ -76,7 +76,7 @@
 
       <aside class="aside" aria-label="Información del método">
         <div class="aside-card"><p class="eyebrow">ASÍ FUNCIONA</p><h3>Tres índices. Una evaluación.</h3>
-          <div class="aside-index"><span>IE</span><div><b>Esfuerzo</b><small>Tramos de distancia y desnivel; duración</small></div></div>
+          <div class="aside-index"><span>IE</span><div><b>Esfuerzo</b><small>Distancia, desnivel y duración</small></div></div>
           <div class="aside-index"><span>IT</span><div><b>Técnica</b><small>Terreno, orientación y trazado</small></div></div>
           <div class="aside-index"><span>IR</span><div><b>Riesgo / exposición</b><small>Exposición, evacuación y ambiente</small></div></div>
         </div>
@@ -92,6 +92,7 @@
           <div class="card-main"><div><div class="smalllabel">RUTA EVALUADA</div><h3 id="r-ruta"></h3><div id="r-localizacion" class="muted"></div></div>
             <div id="r-level" class="level"><small>NIVEL DE DIFICULTAD</small><strong id="r-nivel"></strong><span id="r-nivel-num"></span></div></div>
           <div class="card-facts">
+            <div><small>DISTANCIA</small><strong id="r-distancia"></strong></div><div><small>DESNIVEL +</small><strong id="r-desnivel"></strong></div>
             <div><small>DURACIÓN</small><strong id="r-duracion"></strong></div><div><small>ÍNDICE GLOBAL</small><strong id="r-igh"></strong></div>
           </div>
           <div class="card-indexes"><div><b id="r-ie"></b><span>IE · Esfuerzo</span></div><div><b id="r-it"></b><span>IT · Técnica</span></div><div><b id="r-ir"></b><span>IR · Exposición</span></div></div>
