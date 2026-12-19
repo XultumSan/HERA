@@ -305,7 +305,11 @@ function heraWebCalcular_(datos, p) {
     const porcentajes = [
       Math.round(pesos.ie * 100), Math.round(pesos.it * 100), Math.round(pesos.ir * 100)
     ];
-    if (porcentajes.some(function(v, j) { return v !== pesosEsperados[i][j]; })) {
+    const pesosOriginales = [pesos.ie, pesos.it, pesos.ir];
+    if (porcentajes.some(function(v, j) {
+      return v !== pesosEsperados[i][j] ||
+        Math.abs(pesosOriginales[j] - pesosEsperados[i][j] / 100) > 0.0000001;
+    })) {
       throw new Error('Las ponderaciones de ' + perfil + ' no coinciden con HERA v1.1.');
     }
     const centesimas = ie * porcentajes[0] + it * porcentajes[1] + ir * porcentajes[2];
@@ -461,6 +465,9 @@ function heraWebValidarDatos_(datos) {
   const perfil = heraWebTexto_(datos.perfilDestinatario);
   if (perfil && HERA_V11_PERFILES.indexOf(perfil) < 0) throw new Error('Perfil destinatario no válido.');
   ['distancia', 'desnivel', 'duracion'].forEach(function(campo) {
+    if (datos[campo] === '' || datos[campo] === null || datos[campo] === undefined) {
+      throw new Error('Falta el campo: ' + campo + '.');
+    }
     const valor = Number(datos[campo]);
     if (!Number.isFinite(valor) || valor < 0) throw new Error('El campo ' + campo + ' no es válido.');
   });
