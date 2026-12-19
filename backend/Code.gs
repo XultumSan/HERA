@@ -183,19 +183,93 @@ function enviarTarjetaHeraWeb(payload) {
     'image/png', 'tarjeta-hera.png'
   );
   const ruta = valores[5] || 'Ruta evaluada';
-  const frase = valores[26] || '';
   const avisoLegal = heraWebLeerParametros_(ss).textos.avisoLegal;
+  const perfiles = hoja.getRange(fila, 41, 1, 9).getDisplayValues()[0];
+  const resumen = HERA_V11_PERFILES.map(function(nombre, i) {
+    return '<li><b>' + heraWebEscapeHtml_(nombre) + '</b>: IGH ' +
+      heraWebEscapeHtml_(perfiles[i*3]) + ' · Nivel ' +
+      heraWebEscapeHtml_(perfiles[i*3+1]) + ' (' +
+      heraWebEscapeHtml_(perfiles[i*3+2]) + ')</li>';
+  }).join('');
   MailApp.sendEmail({
     to: email,
-    subject: 'Resultado HERA — ' + ruta,
+    subject: 'Resultado HERA v1.1 — ' + ruta,
     htmlBody: '<p>Se adjunta la tarjeta HERA de <b>' + heraWebEscapeHtml_(ruta) + '</b>.</p>' +
-      '<p>' + heraWebEscapeHtml_(frase) + '</p>' +
-      '<p style="font-size:12px;color:#666">' + heraWebEscapeHtml_(avisoLegal) + '</p>',
+      '<p>Resultados para los tres perfiles:</p><ul>' + resumen + '</ul>' +
+      '<p style="font-size:12px;color:#666">Método en fase de validación. ' +
+      'Estos resultados no certifican la seguridad de la ruta. ' + heraWebEscapeHtml_(avisoLegal) + '</p>',
     attachments: [blob]
   });
   cache.remove(clave);
   hoja.getRange(fila, 36).setValue(new Date());
   return { ok: true };
+}
+
+/**
+ * Guarda el contraste de la dificultad percibida en la misma evaluación,
+ * sin añadir otra fila ni alterar las evaluaciones de versiones anteriores.
+ * El identificador de evaluación y token temporal evitan escrituras cruzadas.
+ */
+function guardarFeedbackHeraWeb(payload) {
+  if (!payload || !payload.token || !payload.idEvaluacion) {
+    throw new Error('Falta la identificación de la evaluación.');
+  }
+  if (!Array.isArray(payload.percepciones) || payload.percepciones.length !== 3) {
+    throw new Error('Se requieren exactamente tres casillas opcionales de percepción.');
+  }
+  const percepciones = payload.percepciones.map(function(valor) {
+    if (valor === null || valor === '') return '';
+    const numero = Number(valor);
+    if (!Number.isInteger(numero) || numero < 1 || numero > 5) {
+      throw new Error('La percepción debe estar entre 1 y 5.');
+    }
+    return numero;
+  });
+  if (percepciones.every(function(p) { return p === ''; })) {
+    throw new Error('Selecciona al menos un perfil para el contraste.');
+  }
+  const observaciones = heraWebTexto_(payload.observaciones);
+  if (observaciones.length > 500) throw new Error('Las observaciones exceden 500 caracteres.');
+  const raw = CacheService.getScriptCache().get('hera-feedback-' + String(payload.token));
+  if (!raw) throw new Error('La sesión de contraste ha caducado. Realiza una nueva evaluación.');
+  let referencia;
+  try { referencia = JSON.parse(raw); } catch (e) { throw new Error('Referencia inválida.'); }
+  if (String(referencia.idEvaluacion) !== String(payload.idEvaluacion)) {
+    throw new Error('El identificador de la evaluación no coincide.');
+  }
+  const fila = Number(referencia.fila);
+  if (!Number.isInteger(fila) || fila < 2) throw new Error('Número de fila inválido.');
+
+  const hoja = heraWebSpreadsheet_().getSheetByName(HERA_WEB_CONFIG.RESPUESTAS);
+  if (!hoja) throw new Error('No se encuentra la hoja de respuestas.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const idGuardado = String(hoja.getRange(fila, 38).getDisplayValue());
+    const versionGuardada = String(hoja.getRange(fila, 37).getDisplayValue());
+    if (idGuardado !== String(payload.idEvaluacion) || versionGuardada !== HERA_V11_VERSION) {
+      throw new Error('La evaluación almacenada no corresponde a esta sesión.');
+    }
+    // AP, AS y AV contienen los tres niveles calculados originales.
+    const niveles = [42, 45, 48].map(function(col) {
+      return Number(hoja.getRange(fila, col).getValue());
+    });
+    if (niveles.some(function(v) { return !Number.isInteger(v) || v < 1 || v > 5; })) {
+      throw new Error('No se encuentran los niveles calculados originales.');
+    }
+    const diferencias = percepciones.map(function(percepcion, i) {
+      return percepcion === '' ? '' : percepcion - niveles[i];
+    });
+    // AX:BE: 3 percepciones, observaciones, fecha y 3 diferencias.
+    hoja.getRange(fila, 50, 1, 8).setValues([[
+      percepciones[0], percepciones[1], percepciones[2],
+      heraWebTextoSeguro_(observaciones), new Date(),
+      diferencias[0], diferencias[1], diferencias[2]
+    ]]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, idEvaluacion: String(payload.idEvaluacion) };
 }
 
 function heraWebCalcular_(datos, p) {
