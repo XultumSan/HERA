@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es"><head><base target="_top"><meta charset="utf-8"></head>
+<body>
+  <div id="bridge-meta" data-origin="<?= allowedOrigin ?>" data-nonce="<?= nonce ?>"></div>
+  <script>
+    (function () {
+      'use strict';
+      const meta = document.getElementById('bridge-meta');
+      const origin = meta.dataset.origin;
+      const nonce = meta.dataset.nonce;
+      if (!origin || !nonce) return;
+      const channel = new MessageChannel();
+      const CANAL = 'HERA_BRIDGE_V1';
+
+      channel.port1.onmessage = function (event) {
+        const mensaje = event.data;
+        if (!mensaje || mensaje.canal !== CANAL || typeof mensaje.id !== 'string') return;
+        const devolver = (ok, valor) => channel.port1.postMessage({
+          canal: CANAL,
+          id: mensaje.id,
+          ok: ok,
+          ...(ok ? { resultado: valor } : { error: valor })
+        });
+        const api = google.script.run
+          .withSuccessHandler(resultado => devolver(true, resultado))
+          .withFailureHandler(error => devolver(false, error.message || String(error)));
+        if (mensaje.accion === 'procesar') {
+          api.procesarFormularioHera(mensaje.payload);
+        } else if (mensaje.accion === 'correo') {
+          api.enviarTarjetaHeraWeb(mensaje.payload);
+        } else {
+          devolver(false, 'Acción desconocida.');
+        }
+      };
+      channel.port1.start();
+      try {
+        window.top.postMessage({ type: 'HERA_BRIDGE_READY', nonce: nonce }, origin, [channel.port2]);
+      } catch (error) {
+        console.error('No se pudo iniciar el puente HERA', error);
+      }
+    })();
+  </script>
+</body></html>

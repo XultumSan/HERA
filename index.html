@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17402d">
+  <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>HERA · Evaluación de rutas</title>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <div class="brand-mark" aria-hidden="true">H</div>
+      <div class="brand-line"><strong>HERA</strong><span>Herramienta de Evaluación de Rutas y Actividades</span></div>
+      <span class="version">BETA · v1.0</span>
+    </header>
+
+    <section class="intro">
+      <div class="intro-copy">
+        <p class="eyebrow">MÉTODO HERA</p>
+        <h1>Evalúa una ruta.<br><em>Comprende su dificultad.</em></h1>
+        <p>Introduce los datos y valora las características del recorrido. Obtendrás los índices de esfuerzo, técnica, exposición y una tarjeta lista para descargar.</p>
+      </div>
+      <div class="intro-art" aria-hidden="true">
+        <svg viewBox="0 0 360 180" fill="none"><path d="M0 166L87 69l51 60 43-82 85 105 53-63 41 77" stroke="#a0c9b0" stroke-width="2"/><path d="M0 178L87 81l51 60 43-82 85 105 53-63 41 77" stroke="#e9f4ed" stroke-width="2"/><circle cx="180" cy="47" r="8" fill="#d3a75d"/><path d="M28 148h80m80-10h100" stroke="#e9f4ed" stroke-width="1" stroke-dasharray="5 8"/></svg>
+      </div>
+    </section>
+
+    <div id="modo" class="mode" role="status">Modo autónomo: cálculo y descarga en este dispositivo. No se envían datos a ningún servidor.</div>
+
+    <main class="layout">
+      <section class="panel form-panel" aria-labelledby="form-title">
+        <form id="hera-form">
+          <div class="section-heading"><span class="number">01</span><div><h2 id="form-title">Datos de la ruta</h2><p>Información general del recorrido.</p></div></div>
+          <div class="fields two">
+            <div class="field"><label for="ruta">Nombre de la ruta</label><input id="ruta" name="ruta" maxlength="120" placeholder="Ej. Circular de Valsequillo" required></div>
+            <div class="field"><label for="localizacion">Localización</label><input id="localizacion" name="localizacion" maxlength="160" placeholder="Municipio, isla o enlace" required></div>
+          </div>
+          <div class="fields three">
+            <div class="field"><label for="distancia">Distancia <span>km</span></label><input id="distancia" name="distancia" type="number" min="0" max="1000" step="0.01" placeholder="0,00" required></div>
+            <div class="field"><label for="desnivel">Desnivel positivo <span>m</span></label><input id="desnivel" name="desnivel" type="number" min="0" max="20000" step="1" placeholder="0" required></div>
+            <div class="field"><label for="duracion">Duración en movimiento <span>h</span></label><input id="duracion" name="duracion" type="number" min="0" max="200" step="0.01" placeholder="0,00" required></div>
+          </div>
+          <div class="effort-box"><div class="effort-header"><strong>Índice de Esfuerzo · IE</strong><span>Calculado automáticamente</span></div>
+            <div class="effort-grid">
+              <div><small>A1 · Distancia</small><strong id="prev-a1">—</strong></div>
+              <div><small>A2 · Desnivel</small><strong id="prev-a2">—</strong></div>
+              <div><small>A3 · Duración</small><strong id="prev-a3">—</strong></div>
+            </div>
+          </div>
+
+          <div class="section-heading second"><span class="number">02</span><div><h2>Valoración del recorrido</h2><p>Selecciona la descripción que mejor represente cada factor.</p></div></div>
+          <div class="criteria-title">Índice Técnico · IT</div>
+          <div id="tecnicos" class="criteria-list"></div>
+          <div class="criteria-title">Índice de Riesgo / Exposición · IR</div>
+          <div id="riesgos" class="criteria-list"></div>
+
+          <div class="section-heading second"><span class="number">03</span><div><h2>Perfil de usuario</h2><p>Los pesos del cálculo global varían según el perfil seleccionado.</p></div></div>
+          <div id="perfiles" class="profile-grid"></div>
+
+          <div id="email-zone" class="email-zone" hidden>
+            <div class="field"><label for="email">Correo electrónico (opcional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com"></div>
+            <label class="email-check"><input id="enviar-correo" type="checkbox"><span>Enviar también la tarjeta al correo indicado</span></label>
+            <p class="hint">El registro y el envío se realizan mediante Google Apps Script.</p>
+          </div>
+          <div class="submit-row">
+            <button type="submit" class="button primary" id="submit">Calcular y generar tarjeta <span aria-hidden="true">→</span></button>
+            <p class="hint">Resultado orientativo. No sustituye la planificación técnica.</p>
+          </div>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <aside class="aside" aria-label="Información del método">
+        <div class="aside-card"><p class="eyebrow">ASÍ FUNCIONA</p><h3>Tres índices. Una evaluación.</h3>
+          <div class="aside-index"><span>IE</span><div><b>Esfuerzo</b><small>Distancia, desnivel y duración</small></div></div>
+          <div class="aside-index"><span>IT</span><div><b>Técnica</b><small>Terreno, orientación y trazado</small></div></div>
+          <div class="aside-index"><span>IR</span><div><b>Riesgo / exposición</b><small>Exposición, evacuación y ambiente</small></div></div>
+        </div>
+        <div class="aside-note">La escala de factores es de 1 a 5. Se aplican normalización y reglas de arrastre por factores críticos en IT e IR, siguiendo la configuración de HERA.</div>
+      </aside>
+    </main>
+
+    <section id="resultado" class="results" hidden aria-labelledby="resultado-title">
+      <div class="section-heading"><span class="number">04</span><div><h2 id="resultado-title">Resultado de la evaluación</h2><p>Consulta y descarga la tarjeta de la ruta.</p></div></div>
+      <div id="tarjeta" class="result-card">
+        <div class="card-head"><div><b>HERA</b><small>HERRAMIENTA DE EVALUACIÓN DE RUTAS Y ACTIVIDADES</small></div><span>MÉTODO HERA · RESULTADO</span></div>
+        <div class="card-body">
+          <div class="card-main"><div><div class="smalllabel">RUTA EVALUADA</div><h3 id="r-ruta"></h3><div id="r-localizacion" class="muted"></div></div>
+            <div id="r-level" class="level"><small>NIVEL DE DIFICULTAD</small><strong id="r-nivel"></strong><span id="r-nivel-num"></span></div></div>
+          <div class="card-facts">
+            <div><small>DISTANCIA</small><strong id="r-distancia"></strong></div><div><small>DESNIVEL +</small><strong id="r-desnivel"></strong></div>
+            <div><small>DURACIÓN</small><strong id="r-duracion"></strong></div><div><small>ÍNDICE GLOBAL</small><strong id="r-igh"></strong></div>
+          </div>
+          <div class="card-indexes"><div><b id="r-ie"></b><span>IE · Esfuerzo</span></div><div><b id="r-it"></b><span>IT · Técnica</span></div><div><b id="r-ir"></b><span>IR · Exposición</span></div></div>
+          <div class="card-secondary"><div><small>PERFIL</small><strong id="r-perfil"></strong></div><div><small>RIESGO</small><strong id="r-riesgo"></strong></div></div>
+          <div class="card-alerts"><small>AVISOS PRINCIPALES</small><strong id="r-avisos"></strong></div>
+          <p class="card-disclaimer" id="r-legal"></p>
+        </div>
+      </div>
+      <div class="result-actions"><button id="descargar" type="button" class="button primary">Descargar tarjeta PNG</button><button id="reiniciar" type="button" class="button outline">Nueva evaluación</button></div>
+      <p class="status" id="result-status" role="status" aria-live="polite"></p>
+    </section>
+    <footer>Método HERA · Evaluación orientativa de rutas. Versión de prueba.</footer>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
