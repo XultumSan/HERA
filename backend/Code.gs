@@ -43,8 +43,8 @@ function procesarFormularioHera(datos) {
   const fila = [
     new Date(),
     heraWebTextoSeguro_(datos.email),
-    heraWebNumero_(datos.distancia),
-    heraWebNumero_(datos.desnivel),
+    '',
+    '',
     heraWebNumero_(datos.duracion),
     heraWebTextoSeguro_(datos.ruta),
     heraWebTextoSeguro_(datos.localizacion),
@@ -70,8 +70,8 @@ function procesarFormularioHera(datos) {
     resultado.frase,
     resultado.avisos.join(', '),
     resultado.riesgo,
-    heraWebNumero_(datos.distancia),
-    heraWebNumero_(datos.desnivel),
+    '',
+    '',
     heraWebNumero_(datos.duracion),
     resultado.nivelTexto,
     resultado.colorPrincipal,
@@ -95,8 +95,6 @@ function procesarFormularioHera(datos) {
   resultado.localizacion = heraWebTexto_(datos.localizacion);
   resultado.perfil = heraWebTexto_(datos.perfil);
   resultado.email = heraWebTexto_(datos.email);
-  resultado.distancia = heraWebNumero_(datos.distancia);
-  resultado.desnivel = heraWebNumero_(datos.desnivel);
   resultado.duracion = heraWebNumero_(datos.duracion);
 
   return resultado;
@@ -144,11 +142,7 @@ function enviarTarjetaHeraWeb(payload) {
 }
 
 function heraWebCalcular_(datos, p) {
-  const esfuerzo = heraWebCalcularFactoresEsfuerzo_(
-    heraWebNumero_(datos.distancia),
-    heraWebNumero_(datos.desnivel),
-    heraWebNumero_(datos.duracion)
-  );
+  const esfuerzo = [heraWebFactor_(datos.a1), heraWebFactor_(datos.a2), heraWebFactorDuracion_(heraWebNumero_(datos.duracion))];
   const tecnico = [heraWebFactor_(datos.b1), heraWebFactor_(datos.b2), heraWebFactor_(datos.b3)];
   const riesgoFactores = [heraWebFactor_(datos.c1), heraWebFactor_(datos.c2), heraWebFactor_(datos.c3)];
 
@@ -208,26 +202,12 @@ function heraWebCalcular_(datos, p) {
   };
 }
 
-function heraWebCalcularFactoresEsfuerzo_(distancia, desnivel, duracion) {
-  let a1 = 1;
-  if (distancia > 20) a1 = 5;
-  else if (distancia > 15) a1 = 4;
-  else if (distancia > 10) a1 = 3;
-  else if (distancia > 5) a1 = 2;
-
-  let a2 = 1;
-  if (desnivel > 1500) a2 = 5;
-  else if (desnivel > 1000) a2 = 4;
-  else if (desnivel > 500) a2 = 3;
-  else if (desnivel > 200) a2 = 2;
-
-  let a3 = 1;
-  if (duracion > 8) a3 = 5;
-  else if (duracion >= 6) a3 = 4;
-  else if (duracion >= 4) a3 = 3;
-  else if (duracion >= 2) a3 = 2;
-
-  return [a1, a2, a3];
+function heraWebFactorDuracion_(duracion) {
+  if (duracion > 8) return 5;
+  if (duracion >= 6) return 4;
+  if (duracion >= 4) return 3;
+  if (duracion >= 2) return 2;
+  return 1;
 }
 
 function heraWebLeerParametros_(ss) {
@@ -311,11 +291,11 @@ function heraWebValidarDatos_(datos) {
     if (!heraWebTexto_(datos[campo])) throw new Error('Falta el campo: ' + campo + '.');
     if (heraWebTexto_(datos[campo]).length > 160) throw new Error('Texto demasiado largo: ' + campo + '.');
   });
-  ['distancia', 'desnivel', 'duracion'].forEach(function(campo) {
+  ['duracion'].forEach(function(campo) {
     const valor = Number(datos[campo]);
     if (!Number.isFinite(valor) || valor < 0) throw new Error('El campo ' + campo + ' no es válido.');
   });
-  ['b1','b2','b3','c1','c2','c3'].forEach(function(campo) {
+  ['a1','a2','b1','b2','b3','c1','c2','c3'].forEach(function(campo) {
     heraWebFactor_(datos[campo]);
   });
   if (datos.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(datos.email))) {
