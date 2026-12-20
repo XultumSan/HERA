@@ -300,9 +300,6 @@ select { padding-right: 24px; cursor: pointer; }
 }
 .profile:has(input:checked) { background: #edf6ef; border-color: #8bb6a0; color: #1d563d; }
 .profile input { margin: 0; accent-color: #27604b; flex: 0 0 auto; }
-.email-zone { margin-top: 25px; background: #f8faf8; border: 1px solid var(--line); padding: 18px; border-radius: 11px; }
-.email-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 13px; font-size: 12px; cursor: pointer; color: #435c51; }
-.email-check input { accent-color: var(--green); margin-top: 2px; }
 .hint { color: #809187; font-size: 11px; line-height: 1.5; margin: 9px 0 0; }
 .submit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 27px; }
 .submit-row .hint { max-width: 215px; }
