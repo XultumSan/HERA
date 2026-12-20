@@ -7,7 +7,7 @@
   <meta name="description" content="Evaluación HERA: esfuerzo, exigencia técnica, exposición y nivel global de rutas de senderismo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=1.1.5">
+  <link rel="stylesheet" href="./styles.css?v=1.1.6">
   <title>HERA · Evaluación de rutas</title>
 </head>
 <body>
@@ -44,7 +44,7 @@
       </svg>
     </section>
 
-    <div id="modo" class="mode" role="status"><span class="mode-dot" aria-hidden="true"></span><span class="mode-text">Modo autónomo: cálculo y descarga en este dispositivo. No se envían datos a ningún servidor.</span></div>
+    <div id="modo" class="mode" role="status"><span class="mode-dot" aria-hidden="true"></span><span class="mode-text">El cálculo y la descarga de la tarjeta se realizan en tu dispositivo. Se intentará registrar la evaluación de forma independiente y sin correo electrónico.</span></div>
 
     <main class="layout">
       <section class="panel form-panel" aria-labelledby="form-title">
@@ -76,11 +76,6 @@
           <div class="criteria-title">Índice de Riesgo / Exposición · IR</div>
           <div id="riesgos" class="criteria-list"></div>
 
-          <div id="email-zone" class="email-zone">
-            <div class="field"><label for="email">Enviar la tarjeta por correo electrónico (opcional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com" disabled></div>
-            <label class="email-check"><input id="enviar-correo" type="checkbox" disabled><span>Enviar la tarjeta PNG al correo indicado al calcular</span></label>
-            <p class="hint" id="email-ayuda" role="status" aria-live="polite">Comprobando la conexión para el envío por correo…</p>
-          </div>
           <div class="submit-row">
             <button type="submit" class="button primary" id="submit">Calcular y generar tarjeta <span aria-hidden="true">→</span></button>
             <p class="hint">Resultado orientativo. No sustituye la planificación técnica.</p>
@@ -145,7 +140,7 @@
         aviso.className = 'status error';
       }
     });
-    import('./app.js?v=1.1.5').catch(function () {
+    import('./app.js?v=1.1.6').catch(function () {
       const aviso = document.getElementById('status');
       aviso.textContent = 'Error de carga de HERA. Recarga la página para obtener los archivos actualizados.';
       aviso.className = 'status error';
