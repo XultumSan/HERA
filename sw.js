@@ -1,4 +1,4 @@
-const VERSION = 'hera-static-v115-email';
+const VERSION = 'hera-static-v116-registro-sin-correo';
 const ARCHIVOS = ['./','./index.html','./styles.css','./app.js','./hera.js','./config.js','./manifest.webmanifest','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
