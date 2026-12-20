@@ -1,5 +1,6 @@
-// Backend HERA: se instala en un proyecto independiente de Google Apps Script.
-// Configura en Propiedades de secuencia de comandos: SPREADSHEET_ID y PARENT_ORIGIN.
+// HERA v1.1 Beta · Registro estadístico anónimo en Google Sheets.
+// Solo POST de evaluaciones. No se envían correos ni se leen datos públicamente.
+// Los cálculos y la tarjeta funcionan de forma autónoma en GitHub Pages.
 const HERA_WEB_CONFIG = {
   RESPUESTAS: 'Respuestas de formulario 1',
   PARAMETROS: 'Parámetros HERA'
@@ -22,11 +23,6 @@ const HERA_V11_CABECERAS = [
   'Diferencia nivel ocasional/familiar', 'Diferencia nivel habitual', 'Diferencia nivel deportivo/avanzado'
 ];
 
-// Identifica versiones compatibles antes de habilitar el registro en GitHub Pages.
-function obtenerVersionHeraWeb() {
-  return { schema: 11, versionAlgoritmo: HERA_V11_VERSION };
-}
-
 function heraWebGarantizarCabecerasV11_(hoja) {
   const inicio = 37;
   const ultima = inicio + HERA_V11_CABECERAS.length - 1;
@@ -47,26 +43,75 @@ function heraWebSpreadsheet_() {
   return SpreadsheetApp.openById(id);
 }
 
-function doGet(e) {
-  if (!e || !e.parameter || e.parameter.bridge !== '1') {
-    return HtmlService.createHtmlOutput('Conector HERA. Accede a la aplicación publicada en GitHub.');
-  }
-  const origin = PropertiesService.getScriptProperties().getProperty('PARENT_ORIGIN');
-  if (!origin || !/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin)) {
-    throw new Error('Falta configurar PARENT_ORIGIN (sin barra final).');
-  }
-  const nonce = String(e.parameter.nonce || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 100);
-  if (!nonce) throw new Error('Identificador de sesión ausente.');
-  const template = HtmlService.createTemplateFromFile('Bridge');
-  template.allowedOrigin = origin;
-  template.nonce = nonce;
-  return template.evaluate()
-    .setTitle('Conector HERA')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+// No se publican datos, filas ni parámetros por HTTP GET.
+function doGet() {
+  return ContentService.createTextOutput('HERA v1.1 Beta · servicio de registro de evaluaciones.')
+    .setMimeType(ContentService.MimeType.TEXT);
 }
 
-/** Guarda la evaluación, calcula el resultado y devuelve los datos de la tarjeta. */
-function procesarFormularioHera(datos) {
+// La página envía JSON como text/plain para no requerir CORS/preflight.
+function doPost(e) {
+  try {
+    const contenido = String(e && e.postData && e.postData.contents || '');
+    if (contenido.length < 50 || contenido.length > 6000) {
+      throw new Error('Tamaño de registro no permitido.');
+    }
+    const solicitud = JSON.parse(contenido);
+    if (!solicitud || solicitud.tipo !== 'HERA_REGISTRO_V11' ||
+        solicitud.trampa !== '' || typeof solicitud.datos !== 'object') {
+      throw new Error('Formato de registro no permitido.');
+    }
+    const transcurrido = Number(solicitud.duracionFormularioMs);
+    if (!Number.isFinite(transcurrido) || transcurrido < 1500 ||
+        transcurrido > 86400000) {
+      throw new Error('Tiempo de formulario inválido.');
+    }
+    const id = String(solicitud.idEvaluacion || '');
+    if (!/^[a-zA-Z0-9-]{8,90}$/.test(id)) {
+      throw new Error('Identificador de evaluación inválido.');
+    }
+    // Lista blanca: ni un campo de correo electrónico ni datos adicionales.
+    const d = solicitud.datos;
+    const datos = {
+      ruta: d.ruta, localizacion: d.localizacion, evaluador: d.evaluador,
+      distancia: d.distancia, desnivel: d.desnivel, duracion: d.duracion,
+      b1: d.b1, b2: d.b2, b3: d.b3,
+      c1: d.c1, c2: d.c2, c3: d.c3, perfilDestinatario: ''
+    };
+    const almacenado = procesarFormularioHera(datos, id);
+    return heraWebJson_({ ok: true, guardado: almacenado });
+  } catch (error) {
+    // Solo se retorna el estado de la escritura, sin revelar datos internos.
+    console.warn('HERA: registro rechazado', String(error && error.message || error));
+    return heraWebJson_({ ok: false, error: 'Registro rechazado o temporalmente no disponible.' });
+  }
+}
+
+/**
+ * Cuotas del servicio público. No impiden ataques de denegación de servicio,
+ * pero sí limitan las filas que se pueden añadir y los recursos consumidos.
+ * Una única evaluación ocupa una única fila, y se evita duplicar IDs recientes.
+ */
+function heraWebComprobarCuota_(props, fecha) {
+  const zonahoraria = Session.getScriptTimeZone();
+  const dia = Utilities.formatDate(fecha, zonahoraria, 'yyyy-MM-dd');
+  const hora = Utilities.formatDate(fecha, zonahoraria, 'yyyy-MM-dd-HH');
+  let estado = {};
+  try { estado = JSON.parse(props.getProperty('HERA_RATE_STATE') || '{}'); } catch (_) {}
+  const diaConteo = estado.dia === dia ? Number(estado.diaConteo || 0) : 0;
+  const horaConteo = estado.hora === hora ? Number(estado.horaConteo || 0) : 0;
+  if (diaConteo >= 500 || horaConteo >= 120) {
+    throw new Error('Cuota temporal de registros agotada.');
+  }
+  return {
+    dia: dia, hora: hora,
+    diaConteo: diaConteo + 1,
+    horaConteo: horaConteo + 1
+  };
+}
+
+/** Guarda una única evaluación en la tabla histórica con los tres perfiles. */
+function procesarFormularioHera(datos, idEvaluacion) {
   heraWebValidarDatos_(datos);
   const ss = heraWebSpreadsheet_();
   const hoja = ss.getSheetByName(HERA_WEB_CONFIG.RESPUESTAS);
@@ -74,12 +119,9 @@ function procesarFormularioHera(datos) {
 
   const parametros = heraWebLeerParametros_(ss);
   const resultado = heraWebCalcular_(datos, parametros);
-  const seleccionado = resultado.resultadosPerfiles.filter(function(p) { return p.destacado; })[0] || null;
-  const idEvaluacion = Utilities.getUuid();
-  const perfilDestinatario = heraWebTexto_(datos.perfilDestinatario);
+  const fecha = new Date();
   const fila = [
-    new Date(),
-    heraWebTextoSeguro_(datos.email),
+    fecha, '', // La columna de correo histórico B se mantiene vacía.
     heraWebNumero_(datos.distancia),
     heraWebNumero_(datos.desnivel),
     heraWebNumero_(datos.duracion),
@@ -93,183 +135,44 @@ function procesarFormularioHera(datos) {
     resultado.itSuma,
     heraWebFactor_(datos.c1), heraWebFactor_(datos.c2), heraWebFactor_(datos.c3),
     resultado.irSuma,
-    heraWebTextoSeguro_(perfilDestinatario), // columna T (antigua): opcional
+    '', // Perfil destinatario antiguo, no se selecciona.
     resultado.ie, resultado.it, resultado.ir,
-    seleccionado ? seleccionado.igh : '',
-    seleccionado ? seleccionado.nivel : '',
-    seleccionado ? seleccionado.nivelTexto : '',
+    '', '', '', // No existe un IGH único.
     resultado.frase,
     resultado.avisos.join(', '),
     resultado.riesgo,
     heraWebNumero_(datos.distancia),
     heraWebNumero_(datos.desnivel),
     heraWebNumero_(datos.duracion),
-    seleccionado ? seleccionado.nivelTexto : '',
-    seleccionado ? seleccionado.colorPrincipal : '',
-    seleccionado ? seleccionado.colorSuave : '',
-    '',
-    // Nuevos datos HERA v1.1 Beta: tres resultados en una sola fila.
+    '', '', '', '', // Sin perfil principal ni fecha de envío.
     HERA_V11_VERSION,
     idEvaluacion,
     heraWebTextoSeguro_(datos.evaluador),
-    heraWebTextoSeguro_(perfilDestinatario)
+    '' // Perfil destinatario (compatibilidad).
   ];
-  resultado.resultadosPerfiles.forEach(function(p) {
-    fila.push(p.igh, p.nivel, p.nivelTexto);
+  resultado.resultadosPerfiles.forEach(function(perfil) {
+    fila.push(perfil.igh, perfil.nivel, perfil.nivelTexto);
   });
-  // Reserva para contraste de validación AX:BE.
+  // Reservadas para nuevas evaluaciones metodológicas, no se usan aquí.
   for (let i = 0; i < 8; i++) fila.push('');
   if (fila.length !== 36 + HERA_V11_CABECERAS.length) {
-    throw new Error('Error interno en la estructura de datos HERA v1.1.');
+    throw new Error('Estructura de registro HERA incoherente.');
   }
-
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const cache = CacheService.getScriptCache();
+    if (cache.get('HERA_REG_' + idEvaluacion)) return false;
+    const props = PropertiesService.getScriptProperties();
+    const nuevaCuota = heraWebComprobarCuota_(props, fecha);
     heraWebGarantizarCabecerasV11_(hoja);
     hoja.appendRow(fila);
-    resultado.fila = hoja.getLastRow();
+    props.setProperty('HERA_RATE_STATE', JSON.stringify(nuevaCuota));
+    cache.put('HERA_REG_' + idEvaluacion, '1', 21600);
   } finally {
     lock.releaseLock();
   }
-
-  const tokenCorreo = Utilities.getUuid();
-  const tokenFeedback = Utilities.getUuid();
-  const cache = CacheService.getScriptCache();
-  cache.put('hera-send-' + tokenCorreo, String(resultado.fila), 600);
-  cache.put('hera-feedback-' + tokenFeedback, JSON.stringify({
-    fila: resultado.fila, idEvaluacion: idEvaluacion
-  }), 21600);
-
-  resultado.token = tokenCorreo;
-  resultado.feedbackToken = tokenFeedback;
-  resultado.idEvaluacion = idEvaluacion;
-  resultado.versionAlgoritmo = HERA_V11_VERSION;
-  resultado.ruta = heraWebTexto_(datos.ruta);
-  resultado.localizacion = heraWebTexto_(datos.localizacion);
-  resultado.evaluador = heraWebTexto_(datos.evaluador);
-  resultado.perfilDestinatario = perfilDestinatario;
-  resultado.perfil = perfilDestinatario;
-  resultado.email = heraWebTexto_(datos.email);
-  resultado.distancia = heraWebNumero_(datos.distancia);
-  resultado.desnivel = heraWebNumero_(datos.desnivel);
-  resultado.duracion = heraWebNumero_(datos.duracion);
-  return resultado;
-}
-
-/** Envía por correo la misma tarjeta PNG que se muestra y descarga en la web. */
-function enviarTarjetaHeraWeb(payload) {
-  if (!payload || !payload.token || !payload.pngBase64) {
-    throw new Error('Faltan datos para enviar la tarjeta.');
-  }
-  const cache = CacheService.getScriptCache();
-  const clave = 'hera-send-' + String(payload.token);
-  const fila = Number(cache.get(clave));
-  if (!Number.isInteger(fila) || fila < 2) throw new Error('Solicitud de envío caducada o no válida.');
-
-  const dataUrl = String(payload.pngBase64);
-  if (!dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 5000000) {
-    throw new Error('La imagen PNG no es válida o supera el tamaño permitido.');
-  }
-  const ss = heraWebSpreadsheet_();
-  const hoja = ss.getSheetByName(HERA_WEB_CONFIG.RESPUESTAS);
-  const valores = hoja.getRange(fila, 1, 1, 36).getDisplayValues()[0];
-  const email = valores[1];
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error('La evaluación no tiene un correo válido.');
-  }
-  const blob = Utilities.newBlob(
-    Utilities.base64Decode(dataUrl.slice('data:image/png;base64,'.length)),
-    'image/png', 'tarjeta-hera.png'
-  );
-  const ruta = valores[5] || 'Ruta evaluada';
-  const avisoLegal = heraWebLeerParametros_(ss).textos.avisoLegal;
-  const perfiles = hoja.getRange(fila, 41, 1, 9).getDisplayValues()[0];
-  const resumen = HERA_V11_PERFILES.map(function(nombre, i) {
-    return '<li><b>' + heraWebEscapeHtml_(nombre) + '</b>: IGH ' +
-      heraWebEscapeHtml_(perfiles[i*3]) + ' · Nivel ' +
-      heraWebEscapeHtml_(perfiles[i*3+1]) + ' (' +
-      heraWebEscapeHtml_(perfiles[i*3+2]) + ')</li>';
-  }).join('');
-  MailApp.sendEmail({
-    to: email,
-    subject: 'Resultado HERA v1.1 — ' + ruta,
-    htmlBody: '<p>Se adjunta la tarjeta HERA de <b>' + heraWebEscapeHtml_(ruta) + '</b>.</p>' +
-      '<p>Resultados para los tres perfiles:</p><ul>' + resumen + '</ul>' +
-      '<p style="font-size:12px;color:#666">Método en fase de validación. ' +
-      'Estos resultados no certifican la seguridad de la ruta. ' + heraWebEscapeHtml_(avisoLegal) + '</p>',
-    attachments: [blob]
-  });
-  cache.remove(clave);
-  hoja.getRange(fila, 36).setValue(new Date());
-  return { ok: true };
-}
-
-/**
- * Guarda el contraste de la dificultad percibida en la misma evaluación,
- * sin añadir otra fila ni alterar las evaluaciones de versiones anteriores.
- * El identificador de evaluación y token temporal evitan escrituras cruzadas.
- */
-function guardarFeedbackHeraWeb(payload) {
-  if (!payload || !payload.token || !payload.idEvaluacion) {
-    throw new Error('Falta la identificación de la evaluación.');
-  }
-  if (!Array.isArray(payload.percepciones) || payload.percepciones.length !== 3) {
-    throw new Error('Se requieren exactamente tres casillas opcionales de percepción.');
-  }
-  const percepciones = payload.percepciones.map(function(valor) {
-    if (valor === null || valor === '') return '';
-    const numero = Number(valor);
-    if (!Number.isInteger(numero) || numero < 1 || numero > 5) {
-      throw new Error('La percepción debe estar entre 1 y 5.');
-    }
-    return numero;
-  });
-  if (percepciones.every(function(p) { return p === ''; })) {
-    throw new Error('Selecciona al menos un perfil para el contraste.');
-  }
-  const observaciones = heraWebTexto_(payload.observaciones);
-  if (observaciones.length > 500) throw new Error('Las observaciones exceden 500 caracteres.');
-  const raw = CacheService.getScriptCache().get('hera-feedback-' + String(payload.token));
-  if (!raw) throw new Error('La sesión de contraste ha caducado. Realiza una nueva evaluación.');
-  let referencia;
-  try { referencia = JSON.parse(raw); } catch (e) { throw new Error('Referencia inválida.'); }
-  if (String(referencia.idEvaluacion) !== String(payload.idEvaluacion)) {
-    throw new Error('El identificador de la evaluación no coincide.');
-  }
-  const fila = Number(referencia.fila);
-  if (!Number.isInteger(fila) || fila < 2) throw new Error('Número de fila inválido.');
-
-  const hoja = heraWebSpreadsheet_().getSheetByName(HERA_WEB_CONFIG.RESPUESTAS);
-  if (!hoja) throw new Error('No se encuentra la hoja de respuestas.');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const idGuardado = String(hoja.getRange(fila, 38).getDisplayValue());
-    const versionGuardada = String(hoja.getRange(fila, 37).getDisplayValue());
-    if (idGuardado !== String(payload.idEvaluacion) || versionGuardada !== HERA_V11_VERSION) {
-      throw new Error('La evaluación almacenada no corresponde a esta sesión.');
-    }
-    // AP, AS y AV contienen los tres niveles calculados originales.
-    const niveles = [42, 45, 48].map(function(col) {
-      return Number(hoja.getRange(fila, col).getValue());
-    });
-    if (niveles.some(function(v) { return !Number.isInteger(v) || v < 1 || v > 5; })) {
-      throw new Error('No se encuentran los niveles calculados originales.');
-    }
-    const diferencias = percepciones.map(function(percepcion, i) {
-      return percepcion === '' ? '' : percepcion - niveles[i];
-    });
-    // AX:BE: 3 percepciones, observaciones, fecha y 3 diferencias.
-    hoja.getRange(fila, 50, 1, 8).setValues([[
-      percepciones[0], percepciones[1], percepciones[2],
-      heraWebTextoSeguro_(observaciones), new Date(),
-      diferencias[0], diferencias[1], diferencias[2]
-    ]]);
-  } finally {
-    lock.releaseLock();
-  }
-  return { ok: true, idEvaluacion: String(payload.idEvaluacion) };
+  return true;
 }
 
 function heraWebCalcular_(datos, p) {
@@ -472,9 +375,6 @@ function heraWebValidarDatos_(datos) {
     if (!Number.isFinite(valor) || valor < 0) throw new Error('El campo ' + campo + ' no es válido.');
   });
   ['b1','b2','b3','c1','c2','c3'].forEach(function(campo) { heraWebFactor_(datos[campo]); });
-  if (datos.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(datos.email))) {
-    throw new Error('El correo electrónico no es válido.');
-  }
 }
 
 function heraWebFactor_(valor) {
