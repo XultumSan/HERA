@@ -55,7 +55,7 @@
             <div class="field"><label for="localizacion">Localización</label><input id="localizacion" name="localizacion" maxlength="160" placeholder="Municipio, isla o enlace" required></div>
           </div>
           <div class="fields evaluator-row">
-            <div class="field"><label for="evaluador">Evaluador o alias <span>(opcional, sin registro)</span></label><input id="evaluador" name="evaluador" maxlength="100" placeholder="Nombre o alias"></div>
+            <div class="field"><label for="evaluador">Evaluador o alias <span>(opcional)</span></label><input id="evaluador" name="evaluador" maxlength="100" placeholder="Nombre o alias"></div>
           </div>
           <div class="fields three">
             <div class="field"><label for="distancia">Distancia <span>km</span></label><input id="distancia" name="distancia" type="number" min="0" max="1000" step="0.01" placeholder="0,00" required></div>
@@ -78,7 +78,7 @@
 
           <div class="submit-row">
             <button type="submit" class="button primary" id="submit">Calcular y generar tarjeta <span aria-hidden="true">→</span></button>
-            <p class="hint">Resultado orientativo. No sustituye la planificación técnica.</p>
+            <p class="hint">Resultado orientativo. Sin cuenta ni correo; se intentará registrar la evaluación en Google Sheets.</p>
           </div>
           <p id="status" class="status" role="status" aria-live="polite"></p>
         </form>
