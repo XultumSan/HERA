@@ -1,37 +1,14 @@
-import { calcularHera, esfuerzoAutomatico, PERFILES, CRITERIOS, VERSION_ALGORITMO } from './hera.js?v=1.1.5';
-import { APPS_SCRIPT_URL } from './config.js?v=1.1.5';
+import { calcularHera, esfuerzoAutomatico, CRITERIOS } from './hera.js?v=1.1.6';
+import { APPS_SCRIPT_URL } from './config.js?v=1.1.6';
 
 const $ = id => document.getElementById(id);
 const form = $('hera-form');
 const status = $('status');
 const rstatus = $('result-status');
 let ultimo = null;
-let backend = null;
-let bridgeReady = false;
-let backendVerified = false;
-const PENDIENTES = new Map();
-const CANAL = 'HERA_BRIDGE_V1';
-
 function escribir(id, value) { $(id).textContent = String(value ?? ''); }
 function nfmt(value, digits = 2) { return Number(value).toLocaleString('es-ES', { maximumFractionDigits: digits }); }
 function mensaje(texto, tipo = '', destino = status) { destino.textContent = texto; destino.className = `status ${tipo}`; }
-
-const campoCorreo = $('email');
-const opcionCorreo = $('enviar-correo');
-const ayudaCorreo = $('email-ayuda');
-
-function actualizarEnvioCorreo(conectado, texto) {
-  campoCorreo.disabled = !conectado;
-  opcionCorreo.disabled = !conectado;
-  if (!conectado) {
-    opcionCorreo.checked = false;
-    campoCorreo.required = false;
-  }
-  ayudaCorreo.textContent = texto;
-}
-opcionCorreo.addEventListener('change', () => {
-  campoCorreo.required = opcionCorreo.checked;
-});
 
 Object.entries(CRITERIOS).forEach(([id, c]) => {
   const item = document.createElement('div'); item.className = 'criteria-item';
@@ -63,115 +40,67 @@ function obtenerDatos() {
   return data;
 }
 
-// Puente de comunicación vía MessageChannel (evita peticiones cross-origin bloqueadas por CORS).
-// El token aleatorio de cada carga impide aceptar respuestas de otras ventanas.
-function iniciarPuente() {
-  const urlTexto = APPS_SCRIPT_URL.trim();
-  if (!urlTexto) {
-    actualizarEnvioCorreo(false, 'El envío directo por correo no está configurado. Puedes descargar la tarjeta PNG.');
-    return;
-  }
+// HERA calcula y genera la tarjeta exclusivamente en el navegador.
+// El registro estadístico es independiente y no solicita correo electrónico.
+const formularioIniciado = Date.now();
+function idEvaluacion() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'eval-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14);
+}
+async function registrarConsulta(datos) {
   let url;
   try {
-    url = new URL(urlTexto);
-    if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' || !url.pathname.endsWith('/exec')) throw new Error('URL inválida');
+    url = new URL(String(APPS_SCRIPT_URL || '').trim());
+    if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' ||
+        !url.pathname.endsWith('/exec')) throw new Error('URL inválida');
   } catch {
-    mensaje('La URL de Apps Script en config.js no es válida.', 'error');
-    actualizarEnvioCorreo(false, 'La conexión del correo no está configurada correctamente. Puedes descargar la tarjeta PNG.');
-    return;
+    return false;
   }
-  const nonce = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^a-zA-Z0-9-]/g, '');
-  url.searchParams.set('bridge', '1'); url.searchParams.set('nonce', nonce);
-  const iframe = document.createElement('iframe');
-  iframe.src = url.toString(); iframe.title = 'Conexión con registro HERA';
-  iframe.style.cssText = 'height:1px;width:1px;position:absolute;left:-10000px;top:-10000px;border:0';
-  iframe.setAttribute('aria-hidden', 'true'); document.body.append(iframe);
-
-  window.addEventListener('message', evt => {
-    const d = evt.data;
-    const googleOrigin = evt.origin === 'https://script.google.com' || evt.origin.endsWith('.googleusercontent.com');
-    if (!googleOrigin || !d || d.type !== 'HERA_BRIDGE_READY' || d.nonce !== nonce || !evt.ports?.[0]) return;
-    backend = evt.ports[0]; bridgeReady = true;
-    backend.onmessage = event => {
-      const msg = event.data;
-      if (msg?.canal !== CANAL || !PENDIENTES.has(msg.id)) return;
-      const { resolve, reject, timer } = PENDIENTES.get(msg.id);
-      clearTimeout(timer); PENDIENTES.delete(msg.id);
-      if (msg.ok) resolve(msg.resultado); else reject(new Error(msg.error || 'Error del servidor'));
-    };
-    // La versión 1.1 exige un backend compatible para evitar registros parciales.
-    llamarBackend('version', {}).then(info => {
-      if (!info || info.schema !== 11 || info.versionAlgoritmo !== VERSION_ALGORITMO) {
-        throw new Error('Backend antiguo');
-      }
-      backendVerified = true;
-      actualizarEnvioCorreo(true, 'Envío directo disponible. Introduce el correo y marca la casilla para recibir la tarjeta PNG al calcular.');
-      $('modo').textContent = 'Conectado a Google Sheets · HERA v1.1 Beta: registro y envío por correo disponibles.';
-    }).catch(() => {
-      backend = null;
-      bridgeReady = false;
-      backendVerified = false;
-      actualizarEnvioCorreo(false, 'El envío directo está pendiente de conectar Google Apps Script. La descarga PNG funciona sin conexión.');
-      $('modo').textContent = 'Modo autónomo · HERA v1.1 Beta. Pendiente actualizar Google Apps Script para registrar y enviar datos.';
+  const consulta = {
+    tipo: 'HERA_REGISTRO_V11',
+    idEvaluacion: idEvaluacion(),
+    duracionFormularioMs: Date.now() - formularioIniciado,
+    trampa: '',
+    datos: Object.fromEntries(
+      ['ruta','localizacion','evaluador','distancia','desnivel','duracion',
+        'b1','b2','b3','c1','c2','c3'].map(k => [k, datos[k] ?? ''])
+    )
+  };
+  try {
+    // POST simple: Apps Script requiere evitar preflight y el navegador no puede
+    // leer la respuesta CORS. El guardado solo puede comprobarse en Sheets.
+    await fetch(url.href, {
+      method:'POST', mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(consulta), keepalive:true
     });
-  });
-  $('modo').textContent = 'Conectando con el registro de Google Sheets… Si falla, los cálculos seguirán disponibles en este dispositivo.';
-  actualizarEnvioCorreo(false, 'Comprobando la conexión de envío por correo…');
-  setTimeout(() => {
-    if (!backendVerified) {
-      $('modo').textContent = 'Modo autónomo: cálculo y descarga disponibles; no hay conexión confirmada con Google Sheets.';
-      actualizarEnvioCorreo(false, 'El envío directo todavía no está disponible. Puedes descargar la tarjeta PNG.');
-    }
-  }, 9000);
+    return true;
+  } catch {
+    return false;
+  }
 }
-
-function llamarBackend(accion, payload) {
-  if (!bridgeReady || !backend) return Promise.reject(new Error('No hay conexión con el servidor'));
-  return new Promise((resolve, reject) => {
-    const id = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
-    const timer = setTimeout(() => { PENDIENTES.delete(id); reject(new Error('Tiempo de conexión agotado')); }, 25000);
-    PENDIENTES.set(id, { resolve, reject, timer });
-    backend.postMessage({ canal: CANAL, id, accion, payload });
-  });
-}
-
-form.addEventListener('submit', async e => {
-  e.preventDefault();
-  mensaje('Procesando la evaluación…');
+form.addEventListener('submit', event => {
+  event.preventDefault();
   $('submit').disabled = true;
   try {
     const datos = obtenerDatos();
-    if (opcionCorreo.checked && !String(datos.email || '').trim()) {
-      throw new Error('Introduce un correo electrónico para enviar la tarjeta.');
-    }
-    // Validación local antes del registro, incluso con servicio disponible.
-    const local = calcularHera(datos);
-    let r = local, guardado = false;
-    if (backendVerified) {
-      try {
-        r = await llamarBackend('procesar', datos);
-        guardado = true;
-      } catch (error) {
-        mensaje(`Se calculó la ruta, pero no se pudo registrar: ${error.message}.`, 'warn');
-      }
-    }
-    ultimo = { ...r, guardado };
+    ultimo = calcularHera(datos);
     mostrarResultado(ultimo);
-    if (guardado) mensaje('Evaluación registrada correctamente.');
-    else if (!backendVerified) mensaje('Evaluación calculada en modo autónomo; no se ha enviado ni guardado en Google Sheets.', 'warn');
     $('resultado').hidden = false;
-    $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (guardado && datos.email && $('enviar-correo').checked) {
-      try {
-        mensaje('Preparando el envío de la tarjeta…', '', rstatus);
-        const canvas = dibujarTarjeta(ultimo);
-        await llamarBackend('correo', { token: r.token, pngBase64: canvas.toDataURL('image/png') });
-        mensaje('Tarjeta enviada al correo indicado.', '', rstatus);
-      } catch (error) { mensaje(`No se pudo enviar la tarjeta: ${error.message}`, 'error', rstatus); }
-    }
-  } catch (err) {
-    mensaje(err.message || 'No se pudo calcular la evaluación.', 'error');
-  } finally { $('submit').disabled = false; }
+    mensaje('Evaluación calculada. La tarjeta PNG puede descargarse sin conexión.');
+    $('resultado').scrollIntoView({ behavior:'smooth', block:'start' });
+    // El registro no bloquea la visualización y nunca invoca un servicio de correo.
+    registrarConsulta(datos).then(enviado => {
+      $('modo').textContent = enviado
+        ? 'Cálculo autónomo. Petición de registro enviada; el guardado debe comprobarse en Google Sheets.'
+        : 'Cálculo autónomo. No se pudo enviar el registro a Google Sheets.';
+    });
+  } catch(error) {
+    mensaje(error?.message || 'No se pudo calcular la evaluación.', 'error');
+  } finally {
+    $('submit').disabled = false;
+  }
 });
 
 function mostrarResultado(r) {
@@ -307,6 +236,4 @@ $('reiniciar').addEventListener('click', () => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
-// Confirmamos el controlador de envío antes de iniciar cualquier conexión externa.
 window.HERA_INTERFAZ_INICIADA = true;
-iniciarPuente();
