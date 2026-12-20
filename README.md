@@ -1,18 +1,18 @@
 # HERA · v1.1 Beta
 
-Herramienta de Evaluación de Rutas y Actividades — aplicación web gratuita, sin necesidad de crear una cuenta. El método está **en fase de validación** y sus resultados son orientativos: **no constituyen una certificación de seguridad**.
+Herramienta de Evaluación de Rutas y Actividades: https://xultumsan.github.io/HERA/
 
-Aplicación: https://xultumsan.github.io/HERA/
-
-Publicación del método: https://zenodo.org/records/18054228
+Publicación en Zenodo: https://zenodo.org/records/18054228
 
 **Powered by Bull Timing**
 
-## Novedades metodológicas en v1.1 Beta
+La aplicación es gratuita, no exige crear una cuenta y se encuentra en fase de validación. Los resultados son orientativos y **no certifican la seguridad de una actividad**.
 
-Una sola evaluación de los **nueve factores** produce **tres resultados** según el perfil de usuario. No hay selección de perfil destinatario: los tres resultados se calculan y muestran siempre en igualdad de condiciones.
+## Cálculo y descarga independientes
 
-El cálculo de IE, IT e IR, su normalización y el arrastre de factores críticos se realizan una sola vez. Las ponderaciones existentes se conservan:
+La evaluación y la tarjeta PNG se generan **en el dispositivo del usuario**. No necesitan Google, conexión a una cuenta ni servicio de correo. No se piden direcciones de correo electrónico y **no existe ninguna función de envío de mensajes**.
+
+Una única evaluación de los nueve factores genera IE, IT e IR normalizados y los tres IGH:
 
 | Perfil | IE | IT | IR |
 | --- | ---: | ---: | ---: |
@@ -20,63 +20,43 @@ El cálculo de IE, IT e IR, su normalización y el arrastre de factores crítico
 | Habitual | 35 % | 30 % | 35 % |
 | Deportivo / avanzado | 40 % | 40 % | 20 % |
 
-Se mantiene el nivel por IGH: < 2 (nivel 1), de 2 a < 3 (nivel 2), de 3 a < 3,5 (nivel 3), de 3,5 a < 4,3 (nivel 4) y desde 4,3 (nivel 5). **No se han cambiado los umbrales**: son contiguos, sin huecos. Se opera en centésimas enteras para evitar diferencias por redondeo entre los tres perfiles.
+Se mantienen sin cambios la normalización, el arrastre de factores críticos y los intervalos de clasificación IGH: [1,2), [2,3), [3,3,5), [3,5,4,3) y [4,3,5]. El perfil destinatario no se selecciona: se muestran los tres.
 
-A1, A2 y A3 siguen determinados por distancia, desnivel positivo y duración. B1–B3 y C1–C3 mantienen los criterios originales.
+## Registro complementario en Google Sheets
 
-## Pantalla y descarga
+Después de un cálculo válido, el navegador **intenta** enviar una copia de los datos de la ruta a Google Apps Script mediante POST. No se detiene ni modifica el cálculo si falla. Los campos enviados son: nombre y localización de la ruta, evaluador/alias opcional, distancia, desnivel positivo acumulado, duración, B1–B3 y C1–C3. A1–A3 e IE/IT/IR y los tres IGH se recalculan en el servidor con los parámetros de la hoja.
 
-- Muestra siempre los tres IGH y sus niveles, sin elegir ni destacar un perfil.
-- Conserva IE, IT, IR, avisos técnicos y de exposición, riesgo y datos básicos de la ruta.
-- La tarjeta descargable en PNG refleja los tres perfiles.
-- No se solicita ninguna valoración adicional de los perfiles tras generar los resultados.
+**No se envía correo, IP, cookie ni identificador de sesión** desde el código de HERA. Se genera un identificador aleatorio distinto por evaluación solo para evitar duplicados. El evaluador/alias es opcional; si se facilita, se registra como tal. Debe mantenerse información de privacidad visible para el uso público.
 
-## Registro en Google Sheets: compatibilidad
+El navegador no puede leer la respuesta de Apps Script por CORS: puede comunicar que ha enviado una *petición* de registro, pero **no puede asegurar que Google haya guardado la fila**. La prueba definitiva es observarla en la hoja. Si se alcanza una cuota o hay un bloqueo, algunas evaluaciones no se registrarán, aunque la tarjeta seguirá funcionando.
 
-La hoja histórica **Respuestas de formulario 1** conserva intactas las columnas **A:AJ** de versiones anteriores. El nuevo backend, al guardar la primera evaluación v1.1, añade únicamente las columnas **AK:BE**. **No modifica las filas históricas.**
+### Compatibilidad histórica
 
-- AK:AN: versión del algoritmo, ID de evaluación, evaluador/alias y columna de compatibilidad para el perfil destinatario (vacía en la interfaz actual).
-- AO:AW: IGH, nivel numérico y texto del nivel para **cada uno de los tres perfiles**.
-- AX:BE: columnas reservadas por compatibilidad para una posible validación posterior; el frontend actual no solicita ni envía feedback.
+Se conserva la hoja **Respuestas de formulario 1** y no se cambian las filas existentes. Las 36 columnas históricas A:AJ se mantienen (correo B en blanco para registros nuevos). La primera evaluación v1.1 añadirá, cuando sea necesario, las columnas AK:BE:
 
-Los factores originales A1–C3 y los índices IE/IT/IR siguen en las posiciones históricas. Solo se inserta **una fila por envío de evaluación**, no tres.
+- AK:AN: versión, ID de evaluación, evaluador/alias y perfil destinatario (vacío).
+- AO:AW: IGH, nivel numérico y texto del nivel para los tres perfiles.
+- AX:BE: columnas históricamente previstas para validación; quedan vacías porque la interfaz ya no muestra el formulario de contraste.
 
-En las columnas históricas que antes mostraban un IGH único, este valor se deja vacío para no atribuir arbitrariamente un perfil. Los tres resultados figuran en las nuevas columnas AO:AW.
+Se escribe una sola fila por evaluación válida. Los valores antiguos de IGH único quedan vacíos en nuevas filas porque no existe perfil prioritario.
 
-El evaluador puede usar un nombre o alias opcional. Se genera un ID único para cada evaluación. No se requiere registro de usuario.
+## Configuración de Google Apps Script — paso manual imprescindible
 
-## Actualización del conector de Google Apps Script (OBLIGATORIA)
+**El código de GitHub no se instala automáticamente en Google Apps Script.** La página y el cálculo ya funcionan, pero no se podrán registrar consultas públicas hasta que la implementación Google tenga esta versión.
 
-**Importante: publicar el frontend de v1.1 no actualiza automáticamente el Apps Script desplegado en Google.** Hasta actualizar el servidor, la web se mantiene en modo autónomo para evitar enviar datos incompatibles.
+1. Abre tu proyecto de Apps Script de HERA desde https://script.google.com/home/projects.
+2. En **Code.gs** sustituye **todo** su contenido por el código actualizado de [backend/Code.gs](backend/Code.gs). Este archivo **no tiene** funciones de envío de correo.
+3. El archivo antiguo **Bridge.html** ya no se usa y se puede eliminar del proyecto de Apps Script.
+4. En **Configuración del proyecto → Propiedades de secuencia de comandos**, conserva **SPREADSHEET_ID** con el ID de la hoja *Método HERA (respuestas)*. **PARENT_ORIGIN** ya no es necesario.
+5. Guarda. Ve a **Implementar → Gestionar implementaciones → Editar**, elige **Nueva versión** y selecciona Web App **Ejecutar como: yo**, **Quién tiene acceso: cualquiera (Anyone)**, y pulsa Implementar. El acceso público es imprescindible para registrar las evaluaciones de visitantes sin iniciar sesión; el enlace /exec debe mantenerse.
+6. Comprueba en la página HERA que el cálculo/descarga son correctos. Realiza una evaluación de prueba normal (cumplimentando el formulario durante más de 1,5 segundos) y verifica que aparece **una fila nueva en Respuestas de formulario 1** con los nueve factores y los tres IGH. Revisa las ejecuciones en Apps Script si no aparece.
 
-1. Abre tu proyecto de Apps Script **HERA API**.
-2. Sustituye todo el contenido de **Code.gs** por el de [backend/Code.gs](backend/Code.gs).
-3. Sustituye todo el contenido de **Bridge.html** por el de [backend/Bridge.html](backend/Bridge.html).
-4. Conserva las propiedades de secuencia de comandos:
-   - **SPREADSHEET_ID**: ID de la hoja de HERA.
-   - **PARENT_ORIGIN**: https://xultumsan.github.io
-5. Guarda. Ve a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión → Implementar**. Esto mantiene la URL de /exec actual.
-6. Comprueba en la web que aparece «Conectado a Google Sheets · HERA v1.1 Beta».
-7. Haz una evaluación de prueba, comprueba los nueve factores, tres IGH y tres niveles en **la misma fila**. Comprueba también el correo, si se habilita.
+### Medidas de control frente al uso abusivo
 
-La web comprueba la versión del puente antes de permitir registro y envío; si detecta una versión antigua, funciona únicamente en modo autónomo.
+La API acepta exclusivamente registros con campos predefinidos y validados. Incorpora un campo trampa, duración mínima del formulario, identificación de solicitudes duplicadas, bloqueo de concurrencia y **cuotas de 120 evaluaciones por hora y 500 por día**. Estas cuotas son límites configurados para el piloto, no límites oficiales de Google; no impiden que una persona maliciosa agote los cupos o los recursos de Apps Script. Para una publicación pública con mucho tráfico conviene añadir verificación antibots del lado del servidor (por ejemplo, Turnstile).
 
-## Uso público, privacidad y límites
-
-No hay pago ni alta de usuario para realizar cálculos o descargar la tarjeta. El modo autónomo no transmite los datos del formulario al servidor.
-
-El registro de evaluaciones y el correo dependen del servicio Apps Script. Antes de abrirlo a visitas anónimas deben verificarse la protección frente a automatizaciones abusivas, las cuotas de Google, la base jurídica y la información de privacidad para datos personales (alias y correo, si se facilitan). **No pases la configuración de «Solo yo» a acceso público sin esta revisión.**
-
-Los valores guardados permiten contrastar los resultados con la dificultad percibida durante la validación del método, no certificar la seguridad de actividades.
+Google Apps Script también aplica cuotas propias que varían según la cuenta. Ningún código público de registro anónimo garantiza que **todas** las peticiones sean registradas.
 
 ## Comprobaciones
 
-Ejecutar **npm test** desde una copia local con Node.js; los casos incluyen los extremos de esfuerzo, el cálculo de los tres perfiles y 125 combinaciones posibles de IE, IT e IR.
-
-Para cambios metodológicos futuros, no modificar los límites de niveles ni las ponderaciones sin una revisión y aprobación explícitas.
-
-## Ajuste de la interfaz tras la revisión de v1.1 Beta
-
-Se ha suprimido por completo el selector de perfil destinatario del formulario y del panel de resultados. La aplicación calcula siempre los tres perfiles y no establece ningún resultado prioritario. Se ha añadido una barrera para evitar que un error de carga de JavaScript provoque una recarga del formulario sin calcular y un identificador de versión en los recursos estáticos para evitar scripts antiguos en caché.
-
-La versión de interfaz actual no muestra los apartados de selección de perfil destinatario ni contraste con la percepción del evaluador. Se conservan los tres cálculos automáticos y el resto de datos de la ruta.
+Las pruebas del método se encuentran en tests/verify.mjs, se ejecutan con npm test y verifican 125 combinaciones de índices, extremos de las escalas y los tres perfiles. No se cambian ponderaciones ni umbrales sin revisión metodológica.
