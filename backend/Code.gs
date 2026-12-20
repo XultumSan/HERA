@@ -58,7 +58,7 @@ function doPost(e) {
     }
     const solicitud = JSON.parse(contenido);
     if (!solicitud || solicitud.tipo !== 'HERA_REGISTRO_V11' ||
-        solicitud.trampa !== '' || typeof solicitud.datos !== 'object') {
+        solicitud.trampa !== '' || !solicitud.datos || typeof solicitud.datos !== 'object' || Array.isArray(solicitud.datos)) {
       throw new Error('Formato de registro no permitido.');
     }
     const transcurrido = Number(solicitud.duracionFormularioMs);
@@ -367,12 +367,15 @@ function heraWebValidarDatos_(datos) {
   if (heraWebTexto_(datos.evaluador).length > 100) throw new Error('El alias del evaluador es demasiado largo.');
   const perfil = heraWebTexto_(datos.perfilDestinatario);
   if (perfil && HERA_V11_PERFILES.indexOf(perfil) < 0) throw new Error('Perfil destinatario no válido.');
+  const maximos = { distancia: 1000, desnivel: 20000, duracion: 200 };
   ['distancia', 'desnivel', 'duracion'].forEach(function(campo) {
     if (datos[campo] === '' || datos[campo] === null || datos[campo] === undefined) {
       throw new Error('Falta el campo: ' + campo + '.');
     }
     const valor = Number(datos[campo]);
-    if (!Number.isFinite(valor) || valor < 0) throw new Error('El campo ' + campo + ' no es válido.');
+    if (!Number.isFinite(valor) || valor < 0 || valor > maximos[campo]) {
+      throw new Error('El campo ' + campo + ' no es válido.');
+    }
   });
   ['b1','b2','b3','c1','c2','c3'].forEach(function(campo) { heraWebFactor_(datos[campo]); });
 }
